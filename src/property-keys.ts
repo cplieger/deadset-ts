@@ -1,8 +1,9 @@
 /**
  * The names a program's written keys reach a checker property by. The compiler names a
  * private member by its source spelling, `#x`, which is also the name of a string key
- * `"#x"`, and keys it in its member tables by its class (`__#<class>@#x`). No key a program
- * writes reaches a private member, a string, a number or an identifier, and neither does the
+ * `"#x"`, and keys it in its member tables by its class (`__#<class>@#x`,
+ * https://github.com/microsoft/TypeScript/pull/65586). No key a program writes, whether a
+ * string, a number or an identifier, reaches a private member, and neither does the
  * checker's lookup of a property by name, so a private member has no key name, and two
  * members of one name are told apart by their escaped names.
  */
@@ -18,7 +19,7 @@ export function isPrivateMember(symbol: TSSymbol): boolean {
   return symbol.escapedName.startsWith("__#");
 }
 
-/** The name a written key reaches one property by, or undefined for a private member. */
+/** A property's display name, or undefined for a private member, whose name no written key reaches. */
 export function keyName(symbol: TSSymbol): string | undefined {
   return isPrivateMember(symbol) ? undefined : symbol.name;
 }

@@ -287,8 +287,8 @@ function reaches<Brand>(
 }
 
 /**
- * The names of a type's properties a subclass member can override, which no private one is;
- * none where the type or its properties are unanswered.
+ * The names of a type's properties other than its `#` members, whose names no subclass member
+ * shares; none where the type or its properties are unanswered.
  */
 function namesOf<Brand>(project: ProjectView<Brand>, type: Type | undefined): readonly string[] {
   const properties = type === undefined ? UNANSWERED : project.queries.propertiesOf(type);

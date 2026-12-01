@@ -93,13 +93,12 @@ describe("a private member and a string key of its text", () => {
     expect(
       findings([
         "class C {",
-        '  "#y" = 1;',
+        '  "#x" = 1;',
         "  #x = 2;",
         "}",
-        "const c = new C();",
         "declare const key: keyof C;",
         'if (key === "#x") {',
-        '  console.log(c["#y"]);',
+        "  console.log(new C());",
         "}",
       ]),
     ).toEqual(["DS1003 C.#x"]);
