@@ -23,6 +23,7 @@ import {
   type TypeNode,
 } from "@typescript/native/ast";
 import { SymbolFlags, type Type } from "@typescript/native/sync";
+import { keyName } from "./property-keys.ts";
 import { UNANSWERED } from "./query.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import { parenthesesRemoved } from "./unwrap.ts";
@@ -190,7 +191,8 @@ export const keyofComparisons: ReadRule = {
                 continue;
               }
               for (const property of properties) {
-                if (!names.includes(property.name)) {
+                const key = keyName(property);
+                if (key === undefined || !names.includes(key)) {
                   continue;
                 }
                 for (const to of chains.declarationsOf(property)) {

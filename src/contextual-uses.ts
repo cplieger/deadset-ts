@@ -32,6 +32,7 @@ import { SignatureKind, type NodeHandle, type Type } from "@typescript/native/sy
 import type { AliasChains } from "./alias-chain.ts";
 import type { Inventory, SymbolKind } from "./inventory.ts";
 import { isAnswered, type PropertyTables } from "./query.ts";
+import { writtenKey } from "./property-keys.ts";
 import type { ProjectView } from "./session.ts";
 import { canonicalDeclarations } from "./canonical-order.ts";
 
@@ -186,7 +187,10 @@ export function contextualUses<Brand>(
   };
 
   const tables = new Map<number, ReadonlyMap<string, Member>>();
-  /** The members one object type has, by name. */
+  /**
+   * The members one object type has, by escaped name, so a private member and a string key
+   * of its text are two, and a member is found by its own key or by a written key's.
+   */
   const membersOf = (type: Type): ReadonlyMap<string, Member> => {
     const known = tables.get(type.id);
     if (known !== undefined) {
@@ -195,7 +199,7 @@ export function contextualUses<Brand>(
     const table = new Map<string, Member>();
     const read = properties.of(type);
     for (const property of isAnswered(read.properties) ? read.properties : []) {
-      table.set(property.name, {
+      table.set(property.escapedName, {
         ids: chains
           .declarationsOf(property)
           .filter((id) => MEMBER_KINDS.has(kinds.get(id) ?? "file")),
@@ -239,7 +243,7 @@ export function contextualUses<Brand>(
   ).forEach((symbol, index) => {
     const node = computed[index];
     if (node !== undefined && symbol !== undefined && isAnswered(symbol)) {
-      keys.set(node, symbol.name);
+      keys.set(node, symbol.escapedName);
     }
   });
   literals.forEach(({ literal, from }, index) => {
@@ -250,11 +254,14 @@ export function contextualUses<Brand>(
     const tablesOf = partsOf(context).map(membersOf);
     for (const property of literal.properties) {
       const name = propertyName(property);
-      const text = name?.text ?? (name === undefined ? undefined : keys.get(name.node));
-      if (name === undefined || text === undefined) {
+      if (name === undefined) {
         continue;
       }
-      const ids = [...new Set(tablesOf.flatMap((table) => table.get(text)?.ids ?? []))];
+      const key = name.text === undefined ? keys.get(name.node) : writtenKey(name.text);
+      if (key === undefined) {
+        continue;
+      }
+      const ids = [...new Set(tablesOf.flatMap((table) => table.get(key)?.ids ?? []))];
       if (ids.length > 0) {
         writes.push({ at: name.node, from, ids });
       }

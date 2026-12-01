@@ -104,6 +104,7 @@ import {
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
 import { heldName, type Inventory } from "../inventory.ts";
 import { renderPosition, type Position } from "../position.ts";
+import { keyName } from "../property-keys.ts";
 import { must, Unanswerable } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { erasedStores, type ErasedStores } from "./erased-stores.ts";
@@ -2321,8 +2322,12 @@ function bound<Brand>(
   }
   const properties = must(queries.propertiesOf(declared));
   const types = queries.typesOfSymbols(properties).map(must);
+  // The checker finds no private member by name, and a string key of its text is another member.
   properties.forEach((property, at) => {
-    found.push(...deeper(types[at], must(queries.propertyTypeOf(instantiated, property.name))));
+    const key = keyName(property);
+    if (key !== undefined) {
+      found.push(...deeper(types[at], must(queries.propertyTypeOf(instantiated, key))));
+    }
   });
   return found;
 }
@@ -2713,11 +2718,14 @@ function decodedOf<Brand>(
       ...new Set(
         copies.flatMap(({ into, names }) =>
           must(queries.constituents(into)).flatMap((part) =>
-            must(queries.propertiesOf(part)).flatMap((property) =>
-              (property.flags & SymbolFlags.Property) !== 0 && names.has(property.name)
+            must(queries.propertiesOf(part)).flatMap((property) => {
+              const key = keyName(property);
+              return (property.flags & SymbolFlags.Property) !== 0 &&
+                key !== undefined &&
+                names.has(key)
                 ? chains.declarationsOf(property)
-                : [],
-            ),
+                : [];
+            }),
           ),
         ),
       ),
@@ -2865,7 +2873,9 @@ function readTypes<Brand>(
 /**
  * The copies the spreads and calls of `files` make: for each spread in an object literal,
  * the type the literal is read as, and for each `Object.assign` call of the standard
- * library, its first argument's type, with the member names of the copied values' types.
+ * library, its first argument's type, with the member names of the copied values' types,
+ * which no private member's is: neither copy writes one
+ * (https://tc39.es/ecma262/#sec-copydataproperties).
  */
 function copiedNames<Brand>(
   project: ProjectView<Brand>,
@@ -2905,7 +2915,7 @@ function copiedNames<Brand>(
       types.flatMap((type) =>
         type === undefined
           ? []
-          : must(project.queries.propertiesOf(type)).map((property) => property.name),
+          : must(project.queries.propertiesOf(type)).flatMap((property) => keyName(property) ?? []),
       ),
     );
   const found: { readonly into: Type; readonly names: ReadonlySet<string> }[] = [];

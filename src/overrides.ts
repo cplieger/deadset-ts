@@ -21,6 +21,7 @@ import { memberComponent } from "./class-members.ts";
 import { nodeKey, type InventorySymbol } from "./inventory.ts";
 import { SymbolFlags, type Symbol as TSSymbol, type Type } from "@typescript/native/sync";
 import { UNANSWERED } from "./query.ts";
+import { keyName } from "./property-keys.ts";
 import { nameComponent } from "./ref.ts";
 import type { Read, ReadRule } from "./references/read-rule.ts";
 import type { ProjectView } from "./session.ts";
@@ -285,8 +286,11 @@ function reaches<Brand>(
   return false;
 }
 
-/** The names of a type's properties; none where the type or its properties are unanswered. */
+/**
+ * The names of a type's properties other than its `#` members, whose names no subclass member
+ * shares; none where the type or its properties are unanswered.
+ */
 function namesOf<Brand>(project: ProjectView<Brand>, type: Type | undefined): readonly string[] {
   const properties = type === undefined ? UNANSWERED : project.queries.propertiesOf(type);
-  return properties === UNANSWERED ? [] : properties.map((property) => property.name);
+  return properties === UNANSWERED ? [] : properties.flatMap((property) => keyName(property) ?? []);
 }

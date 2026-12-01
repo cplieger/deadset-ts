@@ -22,6 +22,7 @@ import type { DeclarationEntry, ResolvedConfig } from "../config.ts";
 import { declaredComponent, type Inventory } from "../inventory.ts";
 import { must, Unanswerable } from "../query.ts";
 import { nameComponent } from "../ref.ts";
+import { isPrivateMember } from "../property-keys.ts";
 import type { ProjectView } from "../session.ts";
 import { canonicalDeclarations } from "../canonical-order.ts";
 
@@ -133,14 +134,13 @@ function typeMembersOf<Brand>(
   return type === undefined ? [] : must(queries.propertiesOf(type));
 }
 
-/** How the checker names a private member: this prefix, an identifier, `@` and the name. */
-const PRIVATE_SYMBOL = "__#";
-
 /**
  * The member of one container a path component spells, followed through any alias. The
- * checker names a key by its value, which the component spells; it names a member a
- * symbol keys, and a private member, by no spelling of its own, so those are compared
- * with the component each declaration of a candidate spells.
+ * checker names a key by its value and a private member by its source text, which the
+ * component spells; a string key `"#x"` and a private `#x` share the name `#x`, and the
+ * component's quotes tell them apart. It names a member a symbol keys by no spelling of
+ * its own, so that one is compared with the component each declaration of a candidate
+ * spells.
  */
 function memberOf<Brand>(
   project: ProjectView<Brand>,
@@ -163,12 +163,9 @@ function memberOf<Brand>(
       return declares(candidate);
     }
     if (isPrivate) {
-      return candidate.name.endsWith(`@${component}`) && declares(candidate);
+      return isPrivateMember(candidate) && candidate.name === component;
     }
-    return (
-      nameComponent(candidate.name) === component &&
-      (!candidate.name.startsWith(PRIVATE_SYMBOL) || declares(candidate))
-    );
+    return !isPrivateMember(candidate) && nameComponent(candidate.name) === component;
   });
   return member === undefined ? undefined : unaliased(project, member);
 }

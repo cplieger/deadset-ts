@@ -630,7 +630,7 @@ function neverReturning<Brand>(
       return undefined;
     }
     return known(queries.parentOf(declared))?.id === owner.id
-      ? properties.find((one) => one.name === declared.name)
+      ? properties.find((one) => one.escapedName === declared.escapedName)
       : undefined;
   };
 

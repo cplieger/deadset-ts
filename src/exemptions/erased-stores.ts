@@ -43,6 +43,7 @@ import {
 } from "@typescript/native/ast";
 import { SymbolFlags, type Type } from "@typescript/native/sync";
 import { modifiersOf } from "../inventory.ts";
+import { keyName } from "../property-keys.ts";
 import { must } from "../query.ts";
 import type { ProjectView } from "../session.ts";
 import { checkedTypes, ERASED } from "./value-reach.ts";
@@ -430,7 +431,7 @@ export function erasedStores<Brand>(project: ProjectView<Brand>): ErasedStores {
     const property =
       name === undefined
         ? undefined
-        : must(queries.propertiesOf(type)).find((one) => one.name === name);
+        : must(queries.propertiesOf(type)).find((one) => keyName(one) === name);
     if (property !== undefined) {
       found =
         (property.flags & SymbolFlags.Property) !== 0
