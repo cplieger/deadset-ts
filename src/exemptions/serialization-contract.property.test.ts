@@ -1664,8 +1664,8 @@ describe("a member serialized when the program runs", () => {
         {
           numRuns: ORACLE_RUNS,
           seed: ORACLE_SEED,
-          examples: DRAWN_FORMS.map((form) => [
-            [{ form, wrap: "none" as const, sink: "JSON.stringify" as const }],
+          examples: DRAWN_FORMS.map((form): [OracleUse[]] => [
+            [{ form, wrap: "none", sink: "JSON.stringify" }],
           ]),
           plugins: [fc.interruptAfterTimeLimit(ORACLE_BUDGET, { failOnInterrupt: true })],
         },
