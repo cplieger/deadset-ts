@@ -37,6 +37,7 @@ import {
   type Answer,
   type PropertyTables,
 } from "./query.ts";
+import { keyName } from "./property-keys.ts";
 import type { ProjectView } from "./session.ts";
 
 /** The types of an iteration result's `value` that carry no element of the iterable. */
@@ -239,6 +240,7 @@ export function destructuring<Brand>(
   const queries = project.queries;
   const tables = new Map<number, Answer<ReadonlyMap<string, TSSymbol>>>();
 
+  // A pattern's key never reaches a private member, so a table holds none.
   const tableOf = (type: Type): Answer<ReadonlyMap<string, TSSymbol>> => {
     const known = tables.get(type.id);
     if (known !== undefined) {
@@ -248,7 +250,12 @@ export function destructuring<Brand>(
     if ((type.flags & TypeFlags.AnyOrUnknown) === 0) {
       const read = properties.of(type);
       table = isAnswered(read.properties)
-        ? new Map(read.properties.map((property) => [property.name, property]))
+        ? new Map(
+            read.properties.flatMap((property) => {
+              const key = keyName(property);
+              return key === undefined ? [] : [[key, property] as const];
+            }),
+          )
         : UNANSWERED;
     }
     tables.set(type.id, table);

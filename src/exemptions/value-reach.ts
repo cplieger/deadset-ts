@@ -511,16 +511,18 @@ export function valueReach<Brand>(
     if (declaredTypes === undefined) {
       const properties = dataMembers(target);
       const types = queries.typesOfSymbols(properties).map(must);
-      declaredTypes = new Map(properties.map((property, at) => [property.name, types[at]?.id]));
+      declaredTypes = new Map(
+        properties.map((property, at) => [property.escapedName, types[at]?.id]),
+      );
       generic.set(target.id, declaredTypes);
     }
     const known = declaredTypes;
-    const properties = dataMembers(type).filter((property) => known.has(property.name));
+    const properties = dataMembers(type).filter((property) => known.has(property.escapedName));
     const types = queries.typesOfSymbols(properties).map(must);
     return [
       ...types.filter(
         (one, at): one is Type =>
-          one !== undefined && one.id !== known.get(properties[at]?.name ?? ""),
+          one !== undefined && one.id !== known.get(properties[at]?.escapedName ?? ""),
       ),
       ...must(queries.indexInfosOf(type)).map((info) => info.valueType),
     ];

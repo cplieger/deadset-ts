@@ -58,6 +58,7 @@ import { graphOf } from "./liveness/graph.ts";
 import { walk } from "./liveness/reach.ts";
 import { relativePath } from "./paths.ts";
 import { positionKey, renderPosition } from "./position.ts";
+import { keyName } from "./property-keys.ts";
 import { isAnswered, UNANSWERED, type Answer } from "./query.ts";
 import type { Reference } from "./references.ts";
 import type { ProjectView } from "./session.ts";
@@ -882,7 +883,7 @@ export function schemaFacts<Brand>(
         readSpelled(one.from, one.name);
         return;
       }
-      const property = properties.find((candidate) => candidate.name === one.name);
+      const property = properties.find((candidate) => keyName(candidate) === one.name);
       const declared = property === undefined ? [] : declarationsOf(property);
       if (declared === undefined) {
         readSpelled(one.from, one.name);
@@ -988,7 +989,7 @@ export function schemaFacts<Brand>(
         readSpelled(one.from, name);
         return;
       }
-      const property = properties.find((candidate) => candidate.name === name);
+      const property = properties.find((candidate) => keyName(candidate) === name);
       const declared = property === undefined ? [] : declarationsOf(property);
       if (declared === undefined) {
         readSpelled(one.from, name);
@@ -1062,7 +1063,7 @@ export function schemaFacts<Brand>(
     }
     const properties = queries.propertiesOf(type);
     return isAnswered(properties)
-      ? properties.find((candidate) => candidate.name === name)
+      ? properties.find((candidate) => keyName(candidate) === name)
       : UNANSWERED;
   }
 
