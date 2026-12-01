@@ -1646,23 +1646,29 @@ describe("the calls through a loop variable the analyzer ends a flow at", () => 
   );
 });
 
-/** Every end the engine itself comes to on one condition, over every value each call may give. */
+/**
+ * Every end the engine itself comes to on one condition, over every value each call may give.
+ * Each run gives its calls one sequence of values in the order they are made; a call past the
+ * sequence's end stops the run and queues the sequence once more per value. Only the sequences
+ * some evaluation reads are run, where every assignment to every call would be 4^calls runs.
+ */
 function engineOutcomes(one: Test): Set<Outcome> {
   const run = runInNewContext(`(c, x) => (${written(one)})`) as (
     c: () => unknown,
     x: number,
   ) => unknown;
-  const calls = (inner: Test): number =>
-    inner.kind === "call" || inner.kind === "read"
-      ? 1
-      : operandsOf(inner).reduce((sum, operand) => sum + calls(operand), 0);
   const values = [true, false, null, "throw"] as const;
+  const unread = new Error("a call past the values given");
   const ends = new Set<Outcome>();
-  for (let code = 0; code < values.length ** calls(one); code++) {
-    let left = code;
+  const pending: (typeof values)[number][][] = [[]];
+  for (let given = pending.pop(); given !== undefined; given = pending.pop()) {
+    const sequence = given;
+    let made = 0;
     const c = (): unknown => {
-      const value = values[left % values.length];
-      left = Math.floor(left / values.length);
+      const value = sequence[made++];
+      if (value === undefined) {
+        throw unread;
+      }
       if (value === "throw") {
         throw new Error("thrown");
       }
@@ -1671,8 +1677,12 @@ function engineOutcomes(one: Test): Set<Outcome> {
     try {
       const value = run(c, 0);
       ends.add(value === null || value === undefined ? "nullish" : value ? "yes" : "no");
-    } catch {
-      ends.add("throw");
+    } catch (error) {
+      if (error === unread) {
+        pending.push(...values.map((value) => [...sequence, value]));
+      } else {
+        ends.add("throw");
+      }
     }
   }
   return ends;
