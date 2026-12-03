@@ -22,7 +22,7 @@
     "create-vite": "9.4.0",
     "expo-router": "58.0.33",
     "next": "16.4.6",
-    "nuxt": "4.7.0",
+    "nuxt": "4.7.1",
     "storybook": "10.6.9",
     "sv": "1.7.1",
     "sv-sveltekit-2": "npm:sv@0.17.1",
