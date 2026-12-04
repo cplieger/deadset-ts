@@ -2735,6 +2735,7 @@
           "result": "pass",
           "actual": {
             "report": "DS1201",
+            "symbol_kind": "interface",
             "confidence": "certain",
             "reachability_class": "certain"
           },
@@ -2745,12 +2746,23 @@
           "result": "pass",
           "actual": {
             "report": "DS1201",
+            "symbol_kind": "interface",
             "confidence": "certain",
             "reachability_class": "certain"
           },
           "suppression": { "suppressed": true, "stale": false }
         },
-        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "declaredSpare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "declaredView", "result": "pass", "actual": { "report": "none" } },
         {
           "symbol": "other",
@@ -2782,31 +2794,32 @@
       "fixture": "declaration-file-beside-a-javascript-module",
       "result": "pass",
       "expectations": [
-        { "symbol": "Options", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "Options",
+          "result": "pass",
+          "actual": {
+            "report": "DS1503",
+            "symbol_kind": "interface",
+            "confidence": "certain",
+            "reachability_class": "certain",
+            "details": { "narrower_visibility": "file" }
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "declaredSpare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "declaredView", "result": "pass", "actual": { "report": "none" } },
-        {
-          "symbol": "spare",
-          "result": "pass",
-          "actual": {
-            "report": "DS1001",
-            "symbol_kind": "function",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        },
-        {
-          "symbol": "undeclared",
-          "result": "pass",
-          "actual": {
-            "report": "DS1001",
-            "symbol_kind": "function",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        },
+        { "symbol": "spare", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "undeclared", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "view", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "views", "result": "pass", "actual": { "report": "none" } }
       ],
@@ -2816,31 +2829,32 @@
       "fixture": "declaration-file-beside-an-esm-module",
       "result": "pass",
       "expectations": [
-        { "symbol": "Options", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "Options",
+          "result": "pass",
+          "actual": {
+            "report": "DS1503",
+            "symbol_kind": "interface",
+            "confidence": "certain",
+            "reachability_class": "certain",
+            "details": { "narrower_visibility": "file" }
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "declaredSpare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "declaredView", "result": "pass", "actual": { "report": "none" } },
-        {
-          "symbol": "spare",
-          "result": "pass",
-          "actual": {
-            "report": "DS1001",
-            "symbol_kind": "function",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        },
-        {
-          "symbol": "undeclared",
-          "result": "pass",
-          "actual": {
-            "report": "DS1001",
-            "symbol_kind": "function",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        },
+        { "symbol": "spare", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "undeclared", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "view", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "views", "result": "pass", "actual": { "report": "none" } }
       ],
@@ -2852,9 +2866,8 @@
       "expectations": [
         { "symbol": "Panels", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "Typed", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "draw", "result": "pass", "actual": { "report": "none" } },
         {
-          "symbol": "hide",
+          "symbol": "declaredHide",
           "result": "pass",
           "actual": {
             "report": "DS1003",
@@ -2864,11 +2877,8 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         },
-        { "symbol": "render", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "show", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "shown", "result": "pass", "actual": { "report": "none" } },
         {
-          "symbol": "spare",
+          "symbol": "declaredSpare",
           "result": "pass",
           "actual": {
             "report": "DS1001",
@@ -2878,6 +2888,12 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         },
+        { "symbol": "draw", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "hide", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "render", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "show", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "shown", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "spare", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "view", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
@@ -2908,8 +2924,9 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         },
+        { "symbol": "area", "result": "pass", "actual": { "report": "none" } },
         {
-          "symbol": "area",
+          "symbol": "declaredArea",
           "result": "pass",
           "actual": {
             "report": "DS1001",
@@ -2919,10 +2936,20 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         },
-        { "symbol": "declaredArea", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
         {
-          "symbol": "lonely",
+          "symbol": "declaredSpare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        { "symbol": "lonely", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "lonelyDeclarations",
           "result": "pass",
           "actual": {
             "report": "DS1602",
@@ -2951,17 +2978,7 @@
             "reachability_class": "certain"
           }
         },
-        {
-          "symbol": "spare",
-          "result": "pass",
-          "actual": {
-            "report": "DS1001",
-            "symbol_kind": "function",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        },
+        { "symbol": "spare", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "view", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []

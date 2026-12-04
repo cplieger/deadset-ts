@@ -64,6 +64,45 @@ function openedBy(input: EmitterInput): (finding: CompletedFinding) => boolean {
 }
 
 /**
+ * Each declaration file's extension, with the extension of the source module it types when
+ * it is written beside one: the compiler resolves an import of `x.mjs` to `x.d.mts` where
+ * both exist, while the runtime loads `x.mjs` (references-ts.45).
+ */
+const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
+  [".d.mts", ".mjs"],
+  [".d.cts", ".cjs"],
+  [".d.ts", ".js"],
+];
+
+/**
+ * Whether a finding is on a declaration of a source module the run judges beside a
+ * declaration file it judges that types it, matched by the finding's file: the analysis
+ * sees the uses of the module through the declaration file, so the dials read every such
+ * finding as one at `allow` and the sweep, its components and its confidences stay the
+ * run's (references-ts.45).
+ */
+function typedBy(input: EmitterInput): (finding: CompletedFinding) => boolean {
+  const files = new Set(
+    input.swept.matrix.union.symbols
+      .filter((symbol) => symbol.kind === "file")
+      .map((symbol) => symbol.position.path),
+  );
+  const typed = new Set<string>();
+  for (const path of files) {
+    for (const [declaration, source] of SIDECARS) {
+      const module = `${path.slice(0, path.length - declaration.length)}${source}`;
+      if (path.endsWith(declaration) && files.has(module)) {
+        typed.add(module);
+      }
+    }
+  }
+  if (typed.size === 0) {
+    return () => false;
+  }
+  return (finding) => typed.has(finding.position.path);
+}
+
+/**
  * The configuration's dials over one run's completed findings. A finding at `allow` or
  * below the minimum confidence is withheld, and so is every finding of the component of a
  * root the dials withhold, because a symbol that falls with a root is dead only through it
@@ -76,14 +115,16 @@ function dialsOf(
 ): Dials<CompletedFinding> {
   const minConfidence = input.config.analysis.min_confidence;
   const opened = openedBy(input);
+  const typed = typedBy(input);
+  const held = (finding: CompletedFinding): boolean => opened(finding) || typed(finding);
   const own = (finding: CompletedFinding): boolean =>
-    opened(finding) || dialed(finding, minConfidence);
+    held(finding) || dialed(finding, minConfidence);
   const components = new Set(
     findings
       .filter(
         (finding) =>
           finding.component.root &&
-          (opened(finding) ||
+          (held(finding) ||
             dialed({ ...finding, confidence: componentConfidenceOf(finding) }, minConfidence)),
       )
       .map((finding) => finding.component.id),

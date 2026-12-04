@@ -761,7 +761,7 @@ function testReach<Brand>(
  * table, star re-exports resolved into it. A file that is no module exports nothing.
  * `answered` is false where the checker left a table or a link of a chain unanswered.
  */
-export function exportTables<Brand>(
+function exportTables<Brand>(
   project: ProjectView<Brand>,
   held: Inventory,
   wanted: readonly SourceFile[],

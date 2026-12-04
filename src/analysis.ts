@@ -50,7 +50,6 @@ import { type Inventory, type InventorySymbol } from "./inventory.ts";
 import { inventory } from "./inventory/enumerate.ts";
 import { readManifest, type ManifestEntry } from "./roots/manifest.ts";
 import { matrixOf, referenceKey, type Configured, type Matrix } from "./liveness/matrix.ts";
-import { sidecarExports, type ExportNames } from "./liveness/sidecars.ts";
 import {
   ancestors,
   dirnamePath,
@@ -190,8 +189,6 @@ interface ProjectRead {
   readonly sources: SourceFacts;
   /** Whether the run formed the program to resolve its modules as Node does (program.36). */
   readonly formedForNode: boolean;
-  /** The export names of each own file beside a declaration file or a source module it types. */
-  readonly sidecars: ReadonlyMap<string, ExportNames>;
 }
 
 /** One target project the run analyzes, as its stage is handed it. */
@@ -284,7 +281,6 @@ function readProjects<Answer>(
           ),
           sources,
           formedForNode: formedForNode(planned),
-          sidecars: sidecarExports(project, held, host, own),
         };
       };
       for (const file of project.ownSourceFiles()) {
@@ -770,7 +766,6 @@ function readRun<Extra>(
       ...(projectRead.held.dependents.size === 0
         ? {}
         : { dependents: projectRead.held.dependents }),
-      ...(projectRead.sidecars.size === 0 ? {} : { sidecars: projectRead.sidecars }),
     };
     return {
       configFile: projectRead.configFile,
