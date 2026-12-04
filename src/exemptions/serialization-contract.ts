@@ -2493,7 +2493,7 @@ export function serializationContract<Brand>(input: DetectorInput<Brand>): reado
 }
 
 /** The detail of every open retention record. */
-export const OPEN_DETAIL = "open: a value's static type does not bound the members it carries";
+const OPEN_DETAIL = "open: a value's static type does not bound the members it carries";
 
 /**
  * The open retention (references-ts.41): every data member of every class, interface and

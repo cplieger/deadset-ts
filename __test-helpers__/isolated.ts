@@ -149,7 +149,7 @@ function keyed(finding: CompletedFinding, roots: ReadonlyMap<string, readonly st
 }
 
 /** What the open retention changes over one tree: the findings it removes and adds. */
-export interface Filtered {
+interface Filtered {
   /** Each finding, `<code> <subject>`, the run with the class off has and the default run lacks. */
   readonly removed: readonly string[];
   /** Each finding the default run has and the run with the class off lacks: none, ever. */
