@@ -14,6 +14,7 @@ import type { CompletedFinding } from "../finding.ts";
 import { KINDS } from "../kinds.ts";
 import { positionKey } from "../position.ts";
 import type { Dials } from "../suppression/ledger.ts";
+import { isPartSubject } from "../suppression/records.ts";
 import { componentConfidenceOf } from "./confidence.ts";
 import type { EmitterInput } from "./emitter.ts";
 import { RANK } from "./subjects.ts";
@@ -79,8 +80,9 @@ const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
  * declaration file it judges that types it, matched by the finding's file: the analysis
  * sees the uses of the module through the declaration file, so the dials read every such
  * finding as one at `allow` and the sweep, its components and its confidences stay the
- * run's (references-ts.45). A dead component that holds a side of a declared
- * cross-language edge is read as the run finds it, every finding of it included: a side
+ * run's (references-ts.45). A dead component holding a finding about a declaration a side
+ * of a declared cross-language edge names, read at the declaration's own site as the edge
+ * evaluation reads it, is read as the run finds it, every finding of it included: a side
  * the dials withheld would be evaluated `live`, and the merge would no longer drop the
  * component when the other language uses that side.
  */
@@ -106,9 +108,17 @@ function typedBy(
     return () => false;
   }
   const sides = new Set(input.boundary.edges.map((side) => side.symbol));
+  const named = new Set(
+    input.swept.matrix.union.symbols
+      .filter((symbol) => symbol.kind !== "file" && sides.has(symbol.ref))
+      .map((symbol) => symbol.id),
+  );
   const edged = new Set(
     findings
-      .filter((finding) => sides.has(finding.symbol.ref))
+      .filter(
+        (finding) =>
+          !isPartSubject(finding.symbol.kind) && named.has(positionKey(finding.position)),
+      )
       .map((finding) => finding.component.id),
   );
   return (finding) => typed.has(finding.position.path) && !edged.has(finding.component.id);

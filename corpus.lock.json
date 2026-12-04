@@ -5,8 +5,8 @@
   "contract_version": "8.0.0",
   "reason": "The release whose closed configuration key list, exit-code table, issue-kind vocabulary, exemption classes, analysis rules, scope and describe documents, stable-symbol-reference grammar with its token and pattern corpora, template and SARIF pages, published configuration, SARIF, baseline and template vectors, refused documents and conformance corpus this analyzer is written against.",
   "digests": {
-    "fixtures/contract": "fbc246635f75f070a4b180a6fd819abc37f790098cc071a45a75ab58e4a8d276",
-    "fixtures/corpus": "602b2876b2fdfd6b6cf36520ac5c50d37da2a889eaab2aa38363402ba33c1312",
+    "fixtures/contract": "fd107be791fd434b7f2b62f31142a678e9eb090b59a4533fc16f5eea04926a5b",
+    "fixtures/corpus": "b0063e6108b3f2bdd5667d1a1eee8051244a95a88acbc62871248a1457ea4e5f",
     "fixtures/corpus-document": "42da815870e87d4a886ba9f827d7706c0cf5bff4bed52522ea87b2d7789b6010",
     "fixtures/examples/describe": "f44ad2bd59e40d9cc66ee651d713cec8a22b9ebc1ff3d0ac3eb2f5ad5aac624c",
     "fixtures/examples/edges": "49e02bd0769932bff8beac4b1b710c8ae85123d33e889af9016cdc44bf6f309e",
