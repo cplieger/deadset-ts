@@ -710,10 +710,12 @@ describe("the records a run retains", () => {
       detectors,
     );
 
+    // The open retention lists every data member beside the walk's records; this reads the
+    // walk's, which the fake detector above writes.
     expect(
       refsOf(
         swept,
-        swept.sweep.retained.map((one) => one.id),
+        swept.sweep.retained.filter((one) => one.open === undefined).map((one) => one.id),
       ),
     ).toEqual([
       "ts://./src/settings.ts#Settings.level",

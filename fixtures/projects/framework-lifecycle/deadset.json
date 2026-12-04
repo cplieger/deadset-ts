@@ -1,10 +1,20 @@
 {
-  "target": { "kind": "application" },
+  "target": {
+    "kind": "application"
+  },
   "ts": {
     "lifecycle_contracts": [
       {
-        "components": [{ "global": "CustomElementRegistry.define" }],
-        "bases": [{ "global": "HTMLElement" }],
+        "components": [
+          {
+            "global": "CustomElementRegistry.define"
+          }
+        ],
+        "bases": [
+          {
+            "global": "HTMLElement"
+          }
+        ],
         "members": [
           "connectedCallback",
           "disconnectedCallback",
@@ -14,11 +24,23 @@
       },
       {
         "components": [
-          { "symbol": "ts://@example/framework-lifecycle/src/framework.ts#view" },
-          { "symbol": "ts://@example/framework-lifecycle/src/framework.ts#register" }
+          {
+            "symbol": "ts://@example/framework-lifecycle/src/framework.ts#view"
+          },
+          {
+            "symbol": "ts://@example/framework-lifecycle/src/framework.ts#register"
+          }
         ],
-        "members": ["mount", "unmount"]
+        "members": [
+          "mount",
+          "unmount"
+        ]
       }
+    ]
+  },
+  "exemptions": {
+    "disabled": [
+      "serialization-contract"
     ]
   }
 }

@@ -190,7 +190,6 @@ export interface Inventory {
    * The ids of the CommonJS files that write their exports in a form their table does not
    * model, so an import of one may read anything it exports.
    */
-  // deadset:ignore DS1301 -- only tests read open tables
   readonly openTables: ReadonlySet<string>;
 }
 

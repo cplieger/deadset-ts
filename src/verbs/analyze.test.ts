@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { isolatedFiles, openFiltered } from "../../__test-helpers__/isolated.ts";
 import { nodeHost } from "../../bin/node-host.ts";
 import { contractDocument, fixture, readFixture, ROOT } from "../../__test-helpers__/fixtures.ts";
 import { schemaRefusals } from "../schema.ts";
@@ -1089,7 +1090,11 @@ describe("the baseline", () => {
       cpSync(fixture("corpus", "findings-in-component-files", "ts", "target"), tree, {
         recursive: true,
       });
-      writeFileSync(join(tree, "deadset.json"), '{ "target": { "kind": "application" } }\n');
+      // Isolates the baseline from the serializer class, which the components' logging opens.
+      writeFileSync(
+        join(tree, "deadset.json"),
+        '{ "target": { "kind": "application" }, "exemptions": { "disabled": ["serialization-contract"] } }\n',
+      );
       const baseline = join(tree, "deadset-baseline.json");
 
       const first = analyze(tree, [`--baseline-write=${baseline}`], tree);
@@ -1606,6 +1611,8 @@ function unsafeTarget(
       target: { kind },
       analysis: { min_confidence: "possible" },
       ...(kind === "application" ? { ts: { entry_files: ["src/main.ts"] } } : {}),
+      // Isolates the key spelling from the serializer class's open retention.
+      exemptions: { disabled: ["serialization-contract"] },
     })}\n`,
     ...files,
   });
@@ -1801,32 +1808,35 @@ describe("a file name of every class a reference spells apart", () => {
     "is analyzed, and the report names it as the file system does ($label)",
     ({ name, faults }) => {
       const module = `./${name.slice("src/".length, -".ts".length)}.js`;
-      const root = project({
-        "tsconfig.json": TSCONFIG,
-        "package.json": `${JSON.stringify({ name: "@example/paths", private: true, type: "module" })}\n`,
-        "deadset.json": `${JSON.stringify({
-          target: { kind: "application" },
-          analysis: { min_confidence: "possible" },
-          ts: { entry_files: ["src/main.ts"] },
-          reporters: { cascade: "full" },
-        })}\n`,
-        // The import that names the file comes last: a line separator in it ends a line.
-        "src/main.ts": `import { box } from "./state.js";\nbox.shared = 1;\nfunction dead(): void {\n  hidden();\n}\nimport { hidden } from ${JSON.stringify(module)};\n`,
-        "src/state.ts":
-          "export class Box {\n  count = 0;\n  shared = 0;\n}\nexport const box = new Box();\n",
-        "src/shape.ts": "export interface Unused {\n  u(): void;\n}\n",
-        [name]: `import { box } from "./state.js";\nimport type { Unused } from "./shape.js";\nbox.count = 1;\nbox.shared = 2;\nexport class Other implements Unused {\n  u(): void {}\n}\nexport function hidden(): void {}\n`,
-        "deadset-ignore.json": `${JSON.stringify({
-          ignore: [
-            {
-              code: "DS1104",
-              symbol: "ts://@example/paths/src/main.ts#forgotten",
-              path: "src/main.ts",
-              reason: "Kept for the next release.",
-            },
-          ],
-        })}\n`,
-      });
+      // Isolates the path spelling from the serializer class's open retention.
+      const root = project(
+        isolatedFiles({
+          "tsconfig.json": TSCONFIG,
+          "package.json": `${JSON.stringify({ name: "@example/paths", private: true, type: "module" })}\n`,
+          "deadset.json": `${JSON.stringify({
+            target: { kind: "application" },
+            analysis: { min_confidence: "possible" },
+            ts: { entry_files: ["src/main.ts"] },
+            reporters: { cascade: "full" },
+          })}\n`,
+          // The import that names the file comes last: a line separator in it ends a line.
+          "src/main.ts": `import { box } from "./state.js";\nbox.shared = 1;\nfunction dead(): void {\n  hidden();\n}\nimport { hidden } from ${JSON.stringify(module)};\n`,
+          "src/state.ts":
+            "export class Box {\n  count = 0;\n  shared = 0;\n}\nexport const box = new Box();\n",
+          "src/shape.ts": "export interface Unused {\n  u(): void;\n}\n",
+          [name]: `import { box } from "./state.js";\nimport type { Unused } from "./shape.js";\nbox.count = 1;\nbox.shared = 2;\nexport class Other implements Unused {\n  u(): void {}\n}\nexport function hidden(): void {}\n`,
+          "deadset-ignore.json": `${JSON.stringify({
+            ignore: [
+              {
+                code: "DS1104",
+                symbol: "ts://@example/paths/src/main.ts#forgotten",
+                path: "src/main.ts",
+                reason: "Kept for the next release.",
+              },
+            ],
+          })}\n`,
+        }),
+      );
       const baseline = join(outputDir(), "baseline.json");
       const got = analyze(
         root,
@@ -1961,4 +1971,18 @@ describe("a key holding a character of the unsafe set", () => {
     },
     LOAD_TIMEOUT,
   );
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over an unused import and an unused local beside a member", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          'import { readFileSync } from "node:fs";\nclass M { spare = 1; }\nfunction f(): void { const unusedLocal = 1; }\nconsole.log(new M(), f);\n',
+      }),
+    ).toEqual({ removed: ["DS1003 M.spare"], added: [] });
+  }, 60_000);
 });

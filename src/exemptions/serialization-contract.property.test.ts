@@ -337,7 +337,10 @@ interface OracleForm {
   /** The use's payload class, where the form declares its own. */
   readonly payload?: string;
   readonly needs?: readonly OracleNeed[];
-  /** What the sweep must report dead where the form is drawn alone, a control of its precision. */
+  /**
+   * What the sweep must report dead where the form is drawn alone, a control of its precision:
+   * a variable, never a data member, which the open retention of a serializing program holds.
+   */
   readonly dead?: readonly string[];
 }
 
@@ -516,10 +519,10 @@ function thisCaptured(): Record<
       `literal keeping this behind ${wrapper} at a wider place`,
       (n: string): OracleForm => ({
         lines: [
-          `interface N${n} { i${n}: number; init(): void }`,
+          `interface N${n} { i${n}: number; init${n}(): void }`,
           `let keep${n}: N${n} | undefined;`,
-          `const w${n}: N${n} & { p${n}?: P${n} } = ${literal(n, "init() { keep" + n + " = this; }")};`,
-          `w${n}.init();`,
+          `const w${n}: N${n} & { p${n}?: P${n} } = ${literal(n, `init${n}() { keep${n} = this; }`)};`,
+          `w${n}.init${n}();`,
           `w${n}.p${n} = new P${n}();`,
         ],
         value: `keep${n}`,
@@ -815,7 +818,6 @@ const ORACLE_GENERATORS = {
   ...literalsBehind("literal behind %s at a wider place", (n, literal) => ({
     lines: [`const wide${n}: ${wide(n)} = ${literal};`, `wide${n}.p${n} = new P${n}();`],
     value: `{ i${n}: 1 }`,
-    dead: [`P${n}.m${n}a`, `P${n}.m${n}b`],
   })),
   ...literalsBehind("collection literal behind %s only stored into", (n, literal) => ({
     lines: [`const b${n}: Record<string, number> = ${literal};`, `b${n}["z"] = 2;`],
@@ -836,7 +838,6 @@ const ORACLE_GENERATORS = {
       `wide${n}.p${n} = new P${n}();`,
     ],
     value: `{ i${n}: 1 }`,
-    dead: [`P${n}.m${n}a`, `P${n}.m${n}b`],
   }),
   "literal behind ?? inside `as` at a wider place": (n: string) => ({
     lines: [
@@ -845,7 +846,6 @@ const ORACLE_GENERATORS = {
       `wide${n}.p${n} = new P${n}();`,
     ],
     value: `{ i${n}: 1 }`,
-    dead: [`P${n}.m${n}a`, `P${n}.m${n}b`],
   }),
   "literal behind an intersection assertion at a wider place": (n: string) => ({
     lines: [
@@ -853,7 +853,6 @@ const ORACLE_GENERATORS = {
       `wide${n}.p${n} = new P${n}();`,
     ],
     value: `{ i${n}: 1 }`,
-    dead: [`P${n}.m${n}a`, `P${n}.m${n}b`],
   }),
   "collection literal a let holds whose name an inner scope assigns, only stored into": (
     n: string,
@@ -947,8 +946,8 @@ const ORACLE_GENERATORS = {
   }),
   "recursive type": (n: string) => ({
     lines: [
-      `interface R${n} { m${n}a: number; next?: R${n} }`,
-      `const r${n}: R${n} = { m${n}a: 0, next: new P${n}() };`,
+      `interface R${n} { m${n}a: number; next${n}?: R${n} }`,
+      `const r${n}: R${n} = { m${n}a: 0, next${n}: new P${n}() };`,
     ],
     value: `r${n}`,
   }),
@@ -959,8 +958,8 @@ const ORACLE_GENERATORS = {
   "into {}": (n: string) => ({ lines: [`const v${n}: {} = new P${n}();`], value: `v${n}` }),
   "generic instance both ways": (n: string) => ({
     lines: [
-      `interface Box${n}<T> { v: T }`,
-      `const a${n}: Box${n}<P${n}> = { v: new P${n}() };`,
+      `interface Box${n}<T> { v${n}: T }`,
+      `const a${n}: Box${n}<P${n}> = { v${n}: new P${n}() };`,
       `const b${n}: Box${n}<object> = a${n};`,
     ],
     value: `b${n}`,
@@ -1065,9 +1064,9 @@ const ORACLE_GENERATORS = {
   }),
   "property over a type parameter": (n: string) => ({
     lines: [
-      `class Box${n}<T> { v?: T; }`,
+      `class Box${n}<T> { v${n}?: T; }`,
       `const b${n} = new Box${n}<object>();`,
-      `b${n}.v = new P${n}();`,
+      `b${n}.v${n} = new P${n}();`,
     ],
     value: `b${n}`,
   }),
@@ -1120,8 +1119,8 @@ const ORACLE_GENERATORS = {
   }),
   "self-instantiating generic": (n: string) => ({
     lines: [
-      `interface Chain${n}<T> { v: T; next?: Chain${n}<{ w: T }> }`,
-      `const c${n}: Chain${n}<P${n}> = { v: new P${n}() };`,
+      `interface Chain${n}<T> { v${n}: T; next${n}?: Chain${n}<{ w${n}: T }> }`,
+      `const c${n}: Chain${n}<P${n}> = { v${n}: new P${n}() };`,
     ],
     value: `c${n}`,
   }),
@@ -1207,7 +1206,13 @@ const PENDING_FORMS: ReadonlySet<OracleFormName> = new Set<OracleFormName>([
 ]);
 const DRAWN_FORMS = ORACLE_FORMS.filter((form) => !PENDING_FORMS.has(form));
 const ORACLE_WRAPS = ["none", "generic identity", "array", "object", "promise"] as const;
-const ORACLE_SINKS = ["JSON.stringify", "unknown parameter", "any parameter", "replacer"] as const;
+const ORACLE_SINKS = [
+  "JSON.stringify",
+  "unknown parameter",
+  "any parameter",
+  "replacer",
+  "structuredClone",
+] as const;
 
 /**
  * The forms references-ts.41 claims, each a fragment of its text with the generators that
@@ -1218,6 +1223,21 @@ const CLAIMED_FORMS: readonly {
   readonly forms: readonly OracleFormName[];
   readonly notAForm?: string;
 }[] = [
+  {
+    claim: "Every program holds back every data member of every class, interface and object type",
+    forms: ["direct", "into object", "Object.keys"],
+  },
+  {
+    claim: "That retention keeps nothing live",
+    forms: [],
+    notAForm:
+      "a statement of how the findings stage withholds a retained member's finding, which the analyzer tests and the corpus fixtures retained-member-roots-withhold-their-components and open-retention-leaves-other-declarations-as-swept pin",
+  },
+  {
+    claim: "the rest of this rule decides the members it does not hold",
+    forms: [],
+    notAForm: "a scope sentence for the clauses below, each claimed in its own row",
+  },
   {
     claim: "holds back every data member of every class the value can be",
     forms: ["into object", "into {}", "list into a list", "generic instance both ways"],
@@ -1416,6 +1436,62 @@ describe("the forms the oracle draws", () => {
   });
 });
 
+/** The member names one form declares, each a key a serialized value of it can hold. */
+function declaredMembers(form: OracleFormName, n: string): ReadonlySet<string> {
+  const drawn: OracleForm = ORACLE_GENERATORS[form](n);
+  const text = [drawn.payload ?? `class P${n} { m${n}a = 1; m${n}b = 2; }`, ...drawn.lines].join(
+    "\n",
+  );
+  const names = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isPropertySignature(node) ||
+        ts.isPropertyDeclaration(node) ||
+        ts.isMethodDeclaration(node) ||
+        ts.isGetAccessorDeclaration(node)) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name))
+    ) {
+      names.add(node.name.text);
+    }
+    // A constructor parameter with a modifier declares a property of the class.
+    if (
+      ts.isParameter(node) &&
+      ts.isConstructorDeclaration(node.parent) &&
+      ts.isIdentifier(node.name) &&
+      (ts.getModifiers(node) ?? []).length > 0
+    ) {
+      names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  // Parents set, so a parameter can be read as its constructor's.
+  visit(ts.createSourceFile("form.ts", text, ts.ScriptTarget.ES2022, true));
+  return names;
+}
+
+describe("the forms a drawn program cannot hold together", () => {
+  it("are found: an angle assertion and JSX are each written by some form", () => {
+    expect(ANGLE_FORMS.size).toBeGreaterThan(0);
+    expect(JSX_FORMS.size).toBeGreaterThan(0);
+  });
+});
+
+describe("the members the drawn forms declare", () => {
+  it("are each declared by one use, so a serialized key names the member of that use", () => {
+    const owners = new Map<string, Set<string>>();
+    DRAWN_FORMS.forEach((form, at) => {
+      for (const name of declaredMembers(form, String(at))) {
+        owners.set(name, new Set([...(owners.get(name) ?? []), form]));
+      }
+    });
+    expect(
+      [...owners]
+        .filter(([, forms]) => forms.size > 1)
+        .map(([name, forms]) => `${name}: ${[...forms].join(", ")}`),
+    ).toEqual([]);
+  });
+});
+
 /** One use of a drawn program: how its payload gets out, what wraps it and what serializes it. */
 interface OracleUse {
   readonly form: OracleFormName;
@@ -1476,6 +1552,8 @@ function oracleProgram(uses: readonly OracleUse[]): {
           return `saveAny(${argument})`;
         case "replacer":
           return `JSON.stringify(${argument}, (_key: string, value: unknown) => value)`;
+        case "structuredClone":
+          return `cloned(${argument})`;
       }
     };
     switch (use.wrap) {
@@ -1516,6 +1594,8 @@ function oracleProgram(uses: readonly OracleUse[]): {
     "function identity<T>(x: T): T { return x; }",
     "function save(x: unknown): string { return JSON.stringify(x); }",
     "function saveAny(x: any): string { return JSON.stringify(x); }",
+    // A value holding a function cannot be cloned, and its draw then serializes nothing.
+    'function cloned(x: unknown): string { try { return String(structuredClone(x)); } catch { return ""; } }',
     "class K { k1 = 1; k2 = 2; }",
     "export const kept = new K().k1;",
     ...body,
@@ -1523,14 +1603,41 @@ function oracleProgram(uses: readonly OracleUse[]): {
   return { text: lines.join("\n"), needs, dead };
 }
 
-/** A preload that records every string `JSON.stringify` returns and prints them all at exit. */
+/**
+ * A preload that records every string `JSON.stringify` returns, and every value
+ * `structuredClone` copies as the text of the copy, and prints them all at exit.
+ */
 const CAPTURE = [
   "const stringify = JSON.stringify;",
+  "const clone = structuredClone;",
   "const seen = [];",
   "JSON.stringify = function (...args) {",
   "  const text = Reflect.apply(stringify, this, args);",
   '  if (typeof text === "string") seen.push(text);',
   "  return text;",
+  "};",
+  // A clone's copy is walked whole, a map's keys and values, a set's elements and each
+  // object's own enumerable properties, each object once, and its keys recorded as one
+  // object's; the walk never throws into the program, which gets its copy whatever it finds.
+  "const keysIn = (value) => {",
+  // A null-prototype record, so a copied `__proto__` key is an own key like any other.
+  "  const keys = Object.create(null);",
+  "  const visited = new Set();",
+  "  const pending = [value];",
+  "  while (pending.length > 0) {",
+  "    const one = pending.pop();",
+  '    if (typeof one !== "object" || one === null || visited.has(one)) continue;',
+  "    visited.add(one);",
+  "    if (one instanceof Map) { for (const [k, v] of one) pending.push(k, v); continue; }",
+  "    if (one instanceof Set) { for (const v of one) pending.push(v); continue; }",
+  "    for (const key of Object.keys(one)) { keys[key] = 0; pending.push(one[key]); }",
+  "  }",
+  "  return keys;",
+  "};",
+  "globalThis.structuredClone = function (...args) {",
+  "  const copy = Reflect.apply(clone, this, args);",
+  "  try { seen.push(stringify(keysIn(copy))); } catch {}",
+  "  return copy;",
   "};",
   'process.on("exit", () => { process.stdout.write(`\\n${stringify(seen)}\\n`); });',
 ].join("\n");
@@ -1555,7 +1662,10 @@ let oracleDead = 0;
  * The members deadset-ts reports dead that the program, run, serializes: each payload's
  * member names are unique to it, so a key the output holds is that member.
  */
-function oracleViolations(uses: readonly OracleUse[]): readonly string[] {
+function oracleViolations(
+  uses: readonly OracleUse[],
+  by: { readonly open?: boolean } = {},
+): readonly string[] {
   const { text: main, needs, dead: expected } = oracleProgram(uses);
   const file = needs.has("jsx") ? "main.tsx" : "main.ts";
   const root = writeProject({
@@ -1593,7 +1703,16 @@ function oracleViolations(uses: readonly OracleUse[]): readonly string[] {
         label: "deadset.json",
       },
     });
-    const dead = findingsOf(emitterInputOf(root, config)).map((finding) => finding.symbol.name);
+    const dead = findingsOf(emitterInputOf(root, config, { serialization: true })).map(
+      (finding) => finding.symbol.name,
+    );
+    const opened = by.open === true ? openNames(root, config) : new Map<string, string>();
+    // With the class off, the members the open retention alone keeps are reported.
+    // Each held by its full display name, so two classes' members of one name stay apart.
+    const isolatedDead =
+      by.open === true
+        ? findingsOf(emitterInputOf(root, config)).map((finding) => finding.symbol.name)
+        : [];
     writeFileSync(join(root, "capture.mjs"), `${CAPTURE}\n`);
     // The program runs as TypeScript compiles it, so a form type stripping cannot run, JSX,
     // a parameter property or a decorator, runs too.
@@ -1629,10 +1748,57 @@ function oracleViolations(uses: readonly OracleUse[]): readonly string[] {
           : [];
       }),
       ...missed.map((name) => `${name} not reported dead, though nothing keeps it, in:\n${main}`),
+      // A fixed draw is read alone, so each member it serialized that the run with the class
+      // off reports carries the open retention's record.
+      ...(by.open === true
+        ? uses.flatMap((use, at) => {
+            const declared = declaredMembers(use.form, String(at));
+            return isolatedDead
+              .filter((name) => {
+                const member = lastSegment(name);
+                return declared.has(member) && serialized.has(member) && !opened.has(name);
+              })
+              .map(
+                (name) =>
+                  `${name} serialized at runtime and held by no open retention record, in:\n${main}`,
+              );
+          })
+        : []),
     ];
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+/** The last segment of a member's display name, unquoted: the key a serialized value holds. */
+function lastSegment(name: string): string {
+  return name.slice(name.lastIndexOf(".") + 1).replace(/^'(.*)'$/u, "$1");
+}
+
+/** The full display name of each member the open retention holds back in the tree at `root`, with its detail. */
+function openNames(
+  root: string,
+  config: ReturnType<typeof resolve>["config"],
+): Map<string, string> {
+  const host = nodeHost();
+  const swept = runSweep(
+    openEngine({ collectTiming: false }),
+    host,
+    scopeForDir(host, root),
+    config,
+    {
+      marked: [],
+      mode: { production: true },
+    },
+  );
+  const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
+  // Only the open retention's record counts: every data member carries one, so a draw that
+  // another record of the class happens to cover still pins the record G2 writes.
+  return new Map(
+    swept.sweep.retained
+      .filter((held) => held.class === "serialization-contract" && held.detail === OPEN)
+      .map((held) => [names.get(held.id) ?? "", held.detail] as const),
+  );
 }
 
 const oracleUse: fc.Arbitrary<OracleUse> = fc.record({
@@ -1641,32 +1807,94 @@ const oracleUse: fc.Arbitrary<OracleUse> = fc.record({
   sink: fc.constantFrom(...ORACLE_SINKS),
 });
 
+/** Whether a form writes an angle-bracket assertion, which a `.tsx` file parses as an element. */
+function writesAngleAssertion(form: OracleFormName): boolean {
+  const drawn: OracleForm = ORACLE_GENERATORS[form]("0");
+  const file = ts.createSourceFile(
+    "form.ts",
+    [...drawn.lines, `void (${drawn.value});`].join("\n"),
+    ts.ScriptTarget.ES2022,
+  );
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    found ||= ts.isTypeAssertionExpression(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+const ANGLE_FORMS: ReadonlySet<OracleFormName> = new Set(DRAWN_FORMS.filter(writesAngleAssertion));
+const JSX_FORMS: ReadonlySet<OracleFormName> = new Set(
+  DRAWN_FORMS.filter((form) =>
+    ((ORACLE_GENERATORS[form]("0") as OracleForm).needs ?? []).includes("jsx"),
+  ),
+);
+
+/** Programs of up to three uses, each one file: no draw puts an angle assertion beside JSX. */
+const oracleUses: fc.Arbitrary<OracleUse[]> = fc
+  .array(oracleUse, { minLength: 1, maxLength: 3 })
+  .filter(
+    (uses) =>
+      !uses.some((use) => JSX_FORMS.has(use.form)) ||
+      !uses.some((use) => ANGLE_FORMS.has(use.form)),
+  );
+
+/** Draws the weekly job shrank to, each run first on every pull request. */
+const SHRUNK: readonly (readonly OracleUse[])[] = [
+  [{ form: "assertion", wrap: "promise", sink: "JSON.stringify" }],
+  [{ form: "into {}", wrap: "generic identity", sink: "JSON.stringify" }],
+  [
+    { form: "assertion", wrap: "generic identity", sink: "JSON.stringify" },
+    { form: "direct", wrap: "none", sink: "JSON.stringify" },
+  ],
+];
+
 /** The draws and the seed CI runs; the weekly job raises the one and varies the other. */
 const ORACLE_RUNS = Number(process.env["DEADSET_ORACLE_RUNS"] ?? "60");
 const ORACLE_SEED = Number(process.env["DEADSET_ORACLE_SEED"] ?? "20261113");
 /** A bound of 20 s a program, its run under node and its sweep included. */
-const ORACLE_BUDGET = (ORACLE_RUNS + DRAWN_FORMS.length) * 20_000;
+const ORACLE_BUDGET = ORACLE_RUNS * 20_000;
+
+/** The fixed draws: the shrunk ones, then every form alone. */
+const FIXED: readonly (readonly OracleUse[])[] = [
+  ...SHRUNK,
+  ...DRAWN_FORMS.map((form): readonly OracleUse[] => [
+    { form, wrap: "none", sink: "JSON.stringify" },
+  ]),
+];
 
 /**
  * Property, with the runtime as the oracle: a drawn program is run under node, and no
- * member deadset-ts reports dead is among what `JSON.stringify` emitted. Every form alone
- * runs first, then drawn programs of up to three uses at a fixed seed.
+ * member deadset-ts reports dead is among what `JSON.stringify` emitted or
+ * `structuredClone` copied. The fixed draws each run alone first, every member they
+ * serialize held back by the open retention; then drawn programs of up to three uses at a
+ * fixed seed take the whole `ORACLE_RUNS` budget.
  */
 describe("a member serialized when the program runs", () => {
+  it.each(
+    FIXED.map(
+      (uses) =>
+        [uses.map((use) => `${use.form}/${use.wrap}/${use.sink}`).join(" + "), uses] as const,
+    ),
+  )(
+    "is held open and never reported dead in the fixed draw %s",
+    (_name, uses) => {
+      expect(oracleViolations(uses, { open: true })).toEqual([]);
+    },
+    60_000,
+  );
+
   it(
-    "is never reported dead",
+    "is never reported dead in a drawn program",
     () => {
       oracleDead = 0;
       fc.assert(
-        fc.property(fc.array(oracleUse, { minLength: 1, maxLength: 3 }), (uses) => {
+        fc.property(oracleUses, (uses) => {
           expect(oracleViolations(uses)).toEqual([]);
         }),
         {
           numRuns: ORACLE_RUNS,
           seed: ORACLE_SEED,
-          examples: DRAWN_FORMS.map((form): [OracleUse[]] => [
-            [{ form, wrap: "none", sink: "JSON.stringify" }],
-          ]),
           plugins: [fc.interruptAfterTimeLimit(ORACLE_BUDGET, { failOnInterrupt: true })],
         },
       );
@@ -1675,4 +1903,143 @@ describe("a member serialized when the program runs", () => {
     },
     ORACLE_BUDGET + 60_000,
   );
+});
+
+/**
+ * One tree's open retention and dead members, and the keys a script run beside it emits:
+ * `main` is compiled to `main.mjs`, and `script`, run with the capture preloaded, imports it.
+ */
+function counterexample(
+  kind: "application" | "library",
+  main: string,
+  script: string,
+): {
+  readonly open: readonly string[];
+  readonly dead: readonly string[];
+  readonly keys: ReadonlySet<string>;
+} {
+  const root = writeProject({
+    "package.json": JSON.stringify({
+      name: "@example/tree",
+      private: true,
+      type: "module",
+      ...(kind === "library" ? { exports: { ".": "./main.ts" } } : {}),
+    }),
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, target: "es2022", module: "nodenext" },
+      include: ["main.ts"],
+    }),
+    "main.ts": `${main}\n`,
+  });
+  try {
+    expect(diagnosticsOf(root, ["main.ts"])).toEqual([]);
+    const { config } = resolve({
+      repository: {
+        text: JSON.stringify({
+          target: { kind },
+          analysis: { min_confidence: "possible" },
+          ts: { entry_files: ["main.ts"] },
+        }),
+        label: "deadset.json",
+      },
+    });
+    const host = nodeHost();
+    const swept = runSweep(
+      openEngine({ collectTiming: false }),
+      host,
+      scopeForDir(host, root),
+      config,
+      {
+        marked: [],
+        mode: { production: true },
+      },
+    );
+    const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
+    const open = swept.sweep.retained
+      .filter((held) => held.class === "serialization-contract" && held.detail.startsWith("open: "))
+      .map(
+        (held) =>
+          `${names.get(held.id) ?? held.id} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.detail}`,
+      );
+    // What the run reports, read from its completed findings, so the findings stage's own
+    // withholding is what these cases test.
+    const dead = findingsOf(emitterInputOf(root, config, { serialization: true })).map(
+      (finding) => finding.symbol.name,
+    );
+    writeFileSync(join(root, "capture.mjs"), `${CAPTURE}\n`);
+    writeFileSync(
+      join(root, "main.mjs"),
+      ts.transpileModule(main, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+      }).outputText,
+    );
+    writeFileSync(join(root, "script.mjs"), `${script}\n`);
+    const ran = spawnSync(process.execPath, ["--import", "./capture.mjs", "script.mjs"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    expect(ran.status, ran.stderr).toBe(0);
+    const keys = new Set<string>();
+    for (const text of JSON.parse(ran.stdout.trim().split("\n").at(-1) ?? "[]") as string[]) {
+      keysOf(JSON.parse(text), keys);
+    }
+    return { open, dead, keys };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const OPEN = "open: a value's static type does not bound the members it carries";
+
+// `make` is not exported: an application's export is a root whose result the published
+// reach keeps live, which would leave no dead member for the open retention to hold back.
+const PAYLOAD = ["class P { wire = 1; }", "function make(): object { return new P(); }"];
+
+/**
+ * The counterexamples the drawn programs cannot hold: each runs alone, so no other
+ * observing operation can hold the serialized member back in its place.
+ */
+describe("a member a lone observing operation emits", () => {
+  it("is held open at a standalone structuredClone", () => {
+    const got = counterexample(
+      "application",
+      [...PAYLOAD, "export const copy = structuredClone({ payload: make() });"].join("\n"),
+      'import "./main.mjs";',
+    );
+    expect(got.keys.has("wire")).toBe(true);
+    expect(got.dead).not.toContain("P.wire");
+    expect(got.open).toEqual([`P.wire main.ts:1:11 ${OPEN}`]);
+  }, 60_000);
+
+  it("is held open where a clone copies it inside a map and a cycle, which the capture walks", () => {
+    const got = counterexample(
+      "application",
+      [
+        ...PAYLOAD,
+        "const ring: { self?: unknown; payload: object } = { payload: make() };",
+        'Object.defineProperty(ring, "__proto__", { value: 1, enumerable: true });',
+        "ring.self = ring;",
+        'export const copy = structuredClone(new Map<string, unknown>([["x", make()], ["ring", ring]]));',
+      ].join("\n"),
+      'import "./main.mjs";',
+    );
+    expect(got.keys.has("wire")).toBe(true);
+    expect(got.keys.has("__proto__")).toBe(true);
+    expect(got.dead).not.toContain("P.wire");
+    expect(got.open).toContain(`P.wire main.ts:1:11 ${OPEN}`);
+  }, 60_000);
+
+  it("is held open by a library's published API, whose outside consumer serializes it", () => {
+    const got = counterexample(
+      "library",
+      // The value reaches the consumer only through a callback typed `object`, so no
+      // published type names its class.
+      "class P { wire = 1; }\nexport function each(f: (v: object) => void): void { f(new P()); }",
+      'import { each } from "./main.mjs";\neach((v) => JSON.stringify(v));',
+    );
+    expect(got.keys.has("wire")).toBe(true);
+    expect(got.dead).not.toContain("P.wire");
+    expect(got.open).toEqual([`P.wire main.ts:1:11 ${OPEN}`]);
+  }, 60_000);
 });

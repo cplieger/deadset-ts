@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { nodeHost } from "../../bin/node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { run, type Writer } from "../run.ts";
+import { isolatedFiles, openFiltered } from "../../__test-helpers__/isolated.ts";
 
 const DISCARD: Writer = { write: () => undefined };
 
@@ -21,7 +22,7 @@ function analyzed(files: Readonly<Record<string, string>>): {
   unanswered_questions: unknown[];
   notes: unknown[];
 } {
-  const root = writeProject(files);
+  const root = writeProject(isolatedFiles(files));
   roots.push(root);
   const dir = mkdtempSync(join(tmpdir(), "deadset-ts-published-reach-"));
   roots.push(dir);
@@ -217,7 +218,7 @@ describe("the default a dynamic import of a module that assigns its export carri
 
 /** Each root `print-roots` names over `files`, as its tab-separated line below the package. */
 function rootLines(files: Readonly<Record<string, string>>): string[] {
-  const root = writeProject(files);
+  const root = writeProject(isolatedFiles(files));
   roots.push(root);
   const lines: string[] = [];
   run(["print-roots", "--target=."], { write: (text) => lines.push(text) }, DISCARD, {
@@ -819,4 +820,18 @@ describe("a primitive intersected with object types, which carries only the prim
       "DS1003 Label.text possible",
     ]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over an entry file's export beside an unexported class", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          "class Inner { spare = 1; }\nexport function made(): number { return new Inner() === undefined ? 0 : 1; }\nfunction dead(): void {}\nconsole.log(made());\n",
+      }),
+    ).toEqual({ removed: ["DS1003 Inner.spare"], added: [] });
+  }, 60_000);
 });

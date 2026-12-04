@@ -1,8 +1,8 @@
 {
-  "corpus_version": "6.5.0",
+  "corpus_version": "7.0.0",
   "product": { "name": "deadset-ts", "version": "0.1.0", "language": "ts" },
   "result": "pass",
-  "totals": { "fixtures": 402, "pass": 400, "gap": 0, "fail": 0, "pending": 2 },
+  "totals": { "fixtures": 427, "pass": 426, "gap": 0, "fail": 0, "pending": 1 },
   "fixtures": [
     {
       "fixture": "abstract-member-through-this",
@@ -177,6 +177,118 @@
             }
           },
           "suppression": { "suppressed": true, "stale": false }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "asserted-identity-beside-direct-use",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Asserted.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Asserted.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Direct.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Direct.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "asserted-instance-held-by-a-generic-class-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "asserted-instance-mapped-by-an-array-callback-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "asserted-instance-returned-by-a-generic-thunk-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "asserted-instance-through-array-of-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "asserted-object-through-promise-then-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Asserted.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Asserted.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -2158,7 +2270,11 @@
         { "symbol": "Main", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "Prepare", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "ProvidedContext", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "ProvidedPort", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "ProvidedPort",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
         { "symbol": "Warm", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
@@ -2686,36 +2802,25 @@
     },
     {
       "fixture": "decoded-value-relayed-to-a-key-enumerating-sink",
-      "result": "pending",
+      "result": "pass",
       "expectations": [
         {
           "symbol": "Local.unused",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Settings.theme",
-          "result": "fail",
-          "actual": { "report": "DS1003", "confidence": "certain" },
-          "message": "want no finding at target/main.ts:2, got DS1003"
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Settings.width",
-          "result": "fail",
-          "actual": { "report": "DS1003", "confidence": "certain" },
-          "message": "want no finding at target/main.ts:3, got DS1003"
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
-      "unexpected": [
-        { "file": "target/main.ts", "line": 2, "report": "DS1003" },
-        { "file": "target/main.ts", "line": 3, "report": "DS1003" }
-      ]
+      "unexpected": []
     },
     {
       "fixture": "decorated-class-parameter-property",
@@ -3632,6 +3737,23 @@
       "unexpected": []
     },
     {
+      "fixture": "empty-view-through-identity-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Viewed.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Viewed.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "entry-file-declaring-nothing",
       "result": "pass",
       "expectations": [{ "symbol": "Entry", "result": "pass", "actual": { "report": "none" } }],
@@ -4064,25 +4186,13 @@
         {
           "symbol": "Row.dead",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "class-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         { "symbol": "Row.used", "result": "pass", "actual": { "report": "none" } },
         {
           "symbol": "Tile.hidden",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "class-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         { "symbol": "Tile.shown", "result": "pass", "actual": { "report": "none" } }
       ],
@@ -4188,6 +4298,23 @@
           "symbol": "unusedRequest",
           "result": "pass",
           "actual": { "report": "none", "retained_by": ["generated-file"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "generic-serializer-read-as-a-value-given-an-object-view",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -4851,6 +4978,125 @@
       "unexpected": []
     },
     {
+      "fixture": "instance-asserted-through-unknown-to-another-class-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "instance-asserted-to-never-passed-to-a-never-serializer",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "instance-asserted-to-never-then-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "instance-enumerated-through-an-asserted-unknown-parameter",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "instance-passed-to-a-declared-object-parameter",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "instance-resolved-by-a-promise-executor-then-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "instance-returned-as-object-by-a-literal-to-json",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "interface-conversion-in-dead-code",
       "result": "pass",
       "expectations": [
@@ -4906,7 +5152,10 @@
         {
           "symbol": "Kind",
           "result": "pass",
-          "actual": { "report": "none", "retained_by": ["interface-satisfaction"] }
+          "actual": {
+            "report": "none",
+            "retained_by": ["interface-satisfaction", "serialization-contract"]
+          }
         },
         {
           "symbol": "Spare",
@@ -5074,6 +5323,18 @@
           "suppression": { "suppressed": true, "stale": false }
         },
         { "symbol": "used", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "jsx-element-of-an-outside-component-observes",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Payload.wire",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
       ],
       "unexpected": []
     },
@@ -5489,13 +5750,7 @@
         {
           "symbol": "HttpTarget.body",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "HttpTarget.uri",
@@ -5606,13 +5861,7 @@
         {
           "symbol": "Rollout.notes",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -6497,6 +6746,43 @@
         },
         { "symbol": "Shape.side", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "Sized.size", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "open-retention-leaves-other-declarations-as-swept",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "ContextLike",
+          "result": "pass",
+          "actual": {
+            "report": "DS1503",
+            "symbol_kind": "interface",
+            "confidence": "certain",
+            "reachability_class": "certain",
+            "details": { "narrower_visibility": "file" }
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "FakeContext",
+          "result": "pass",
+          "actual": {
+            "report": "DS1102",
+            "symbol_kind": "class",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        { "symbol": "FakeContext.close", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "FakeContext.state",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
       ],
       "unexpected": []
     },
@@ -7617,6 +7903,30 @@
       "unexpected": []
     },
     {
+      "fixture": "private-member-unread-where-the-program-serializes",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Holder.hidden",
+          "result": "pass",
+          "actual": {
+            "report": "DS1003",
+            "symbol_kind": "class-member",
+            "confidence": "certain",
+            "reachability_class": "certain",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Holder.shown",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "proto-facts-leave-report-unchanged",
       "result": "pass",
       "expectations": [],
@@ -7730,7 +8040,11 @@
       "result": "pass",
       "expectations": [
         { "symbol": "Panel", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "label", "result": "pass", "actual": { "report": "none" } }
+        {
+          "symbol": "label",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
       ],
       "unexpected": []
     },
@@ -7867,6 +8181,88 @@
       "unexpected": []
     },
     {
+      "fixture": "published-arrow-serializer-given-an-object-view",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "make",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "save",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "variable",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "published-generic-serializer-given-an-object-view",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Hidden.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Hidden.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "make",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "save",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "published-global-augmentation-members",
       "result": "pass",
       "expectations": [
@@ -7922,11 +8318,146 @@
       "unexpected": []
     },
     {
+      "fixture": "published-instance-method-serializer-given-an-object-view",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Saver.save",
+          "result": "pass",
+          "actual": {
+            "report": "DS1003",
+            "symbol_kind": "method",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "make",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "saver",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "published-namespace-value",
       "result": "pass",
       "expectations": [
         { "symbol": "api", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "format", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "published-object-method-serializer-given-an-object-view",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "api",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "variable",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "make",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "published-specifier-serializer-given-an-object-view",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Sent.first",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Sent.second",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "make",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "save",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "export-alias",
+            "confidence": "possible",
+            "reachability_class": "possible",
+            "liveness_relation": "reference-counting"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        }
       ],
       "unexpected": []
     },
@@ -8152,13 +8683,7 @@
         {
           "symbol": "Unsent.body",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "class-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -8180,6 +8705,28 @@
           "suppression": { "suppressed": true, "stale": false }
         },
         { "symbol": "unusedShared", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "relayed-member-live-under-open-retention",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Kept.unread",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Made.label",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Row.title",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
       ],
       "unexpected": []
     },
@@ -8214,16 +8761,8 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         },
-        {
-          "symbol": "Made.label",
-          "result": "pass",
-          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
-        },
-        {
-          "symbol": "Row.title",
-          "result": "pass",
-          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
-        }
+        { "symbol": "Made.label", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "Row.title", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
     },
@@ -8543,6 +9082,25 @@
       "unexpected": []
     },
     {
+      "fixture": "retained-member-roots-withhold-their-components",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Payload.spare",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        {
+          "symbol": "Payload.wire",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        },
+        { "symbol": "leaf", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "make", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "route-file-paths",
       "result": "pass",
       "expectations": [
@@ -8838,13 +9396,7 @@
         {
           "symbol": "Odd.label",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "class-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Odd.toJSON",
@@ -8872,13 +9424,7 @@
         {
           "symbol": "unread",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -8900,13 +9446,7 @@
         {
           "symbol": "unread",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -8989,14 +9529,7 @@
         {
           "symbol": "Unsent.title",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -9008,24 +9541,12 @@
         {
           "symbol": "Id",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Note",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Title",
@@ -9042,13 +9563,7 @@
         {
           "symbol": "HiddenUnread",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "PushedKind",
@@ -9085,26 +9600,12 @@
         {
           "symbol": "Stamp.unset",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "class-member",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Target.body",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Target.method",
@@ -9131,26 +9632,12 @@
         {
           "symbol": "Assigned.note",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Checked.ghost",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Line.id",
@@ -9187,13 +9674,7 @@
         {
           "symbol": "KeptNote",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "ListedValue",
@@ -9250,13 +9731,7 @@
         {
           "symbol": "UnsentNote",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         }
       ],
       "unexpected": []
@@ -9341,14 +9816,7 @@
         {
           "symbol": "Precise.secret",
           "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "symbol_kind": "class-member",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "Stored.id",
@@ -9670,35 +10138,6 @@
             "reachability_class": "certain",
             "liveness_relation": "reference-counting",
             "component": { "root": true }
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        }
-      ],
-      "unexpected": []
-    },
-    {
-      "fixture": "test-file-exemption-evidence",
-      "result": "pass",
-      "expectations": [
-        {
-          "symbol": "Draft.Name",
-          "result": "pass",
-          "actual": {
-            "report": "DS1003",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
-          },
-          "suppression": { "suppressed": true, "stale": false }
-        },
-        {
-          "symbol": "Sample.Name",
-          "result": "pass",
-          "actual": {
-            "report": "DS1102",
-            "confidence": "certain",
-            "reachability_class": "certain",
-            "liveness_relation": "reference-counting"
           },
           "suppression": { "suppressed": true, "stale": false }
         }
@@ -11308,6 +11747,18 @@
       "unexpected": []
     },
     {
+      "fixture": "unread-member-where-nothing-observes",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Counter.unused",
+          "result": "pass",
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+        }
+      ],
+      "unexpected": []
+    },
+    {
       "fixture": "unreferenced-test-file-export-reported-once",
       "result": "pass",
       "expectations": [
@@ -11467,13 +11918,7 @@
         {
           "symbol": "KeptCount",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "LabelText",
@@ -11493,13 +11938,7 @@
         {
           "symbol": "SignalKind",
           "result": "pass",
-          "actual": {
-            "report": "DS1301",
-            "symbol_kind": "type-member",
-            "confidence": "certain",
-            "reachability_class": "certain"
-          },
-          "suppression": { "suppressed": true, "stale": false }
+          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
         },
         {
           "symbol": "TrackTitle",

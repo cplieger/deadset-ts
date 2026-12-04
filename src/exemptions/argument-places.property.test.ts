@@ -531,7 +531,7 @@ function violations(cases: readonly Case[]): readonly string[] {
     const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
     const held = new Set(
       swept.sweep.retained
-        .filter((one) => one.class === "serialization-contract")
+        .filter((one) => one.class === "serialization-contract" && !one.detail.startsWith("open: "))
         .map((one) => names.get(one.id) ?? one.id),
     );
     return written.flatMap(({ name, one, sink, form, reached }, at) => {
@@ -705,7 +705,7 @@ function mappedViolations(): readonly string[] {
     const names = new Map(swept.matrix.union.symbols.map((symbol) => [symbol.id, symbol.name]));
     const held = new Set(
       swept.sweep.retained
-        .filter((one) => one.class === "serialization-contract")
+        .filter((one) => one.class === "serialization-contract" && !one.detail.startsWith("open: "))
         .map((one) => names.get(one.id) ?? one.id),
     );
     return written.flatMap(({ name, label }, at) =>

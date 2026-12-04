@@ -261,6 +261,7 @@ describe("the references a narrowing reads", () => {
         sweepOnly(config, {
           matrix,
           sweep,
+          opened: new Set(),
           notBuilt: [],
           unanswered: [],
           skipped: [],

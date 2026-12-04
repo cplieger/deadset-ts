@@ -11,9 +11,9 @@ import { matrixOf } from "./matrix.ts";
 import { sweep } from "./sweep.ts";
 import { policyOf } from "../../__test-helpers__/sweep.ts";
 import type { Reference } from "../references.ts";
-import { resolve } from "../resolve.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
+import { openFiltered, resolveIsolated } from "../../__test-helpers__/isolated.ts";
 
 /**
  * The fixture holding one instance of each component shape, swept once in the mode a
@@ -22,7 +22,7 @@ import { openEngine } from "../session.ts";
 const COMPONENTS = ((): RunSweep => {
   const target = fixture("projects", "components");
   const document = join(target, "deadset.json");
-  const { config } = resolve({
+  const { config } = resolveIsolated({
     repository: { text: readFileSync(document, "utf8"), label: document },
   });
   const host = nodeHost();
@@ -419,4 +419,18 @@ describe("the components of a hand-built graph", () => {
       }),
     ).toEqual(["subject,test,helper roots=subject,test"]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a dead component of two functions beside a class's member", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          "function a(): void { b(); }\nfunction b(): void { a(); }\nclass K { spare = 1; }\nconsole.log(new K());\n",
+      }),
+    ).toEqual({ removed: ["DS1003 K.spare"], added: [] });
+  }, 60_000);
 });

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { isolatedDocument, isolatedFiles } from "../__test-helpers__/isolated.ts";
 import { nodeHost } from "../bin/node-host.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
@@ -61,7 +62,7 @@ function analyze(configText?: string, target = TARGET, into = dir): Analyzed {
   const report = join(into, `report-${String(made.length)}-${String(Date.now())}.json`);
   const config = join(into, "deadset.json");
   if (configText !== undefined) {
-    writeFileSync(config, configText);
+    writeFileSync(config, isolatedDocument(configText));
   }
   const err = new MemoryWriter();
   const code = run(
@@ -192,14 +193,16 @@ describe("a component file's import binding of a module namespace", () => {
   ])(
     "keeps every export of the module through %s, because the markup is not parsed",
     (_label, binding) => {
-      const root = writeProject({
-        "package.json": '{ "name": "@example/ns", "private": true, "type": "module" }\n',
-        "src/main.ts": 'import Widget from "./Widget.vue";\nconsole.log(Widget);\n',
-        "src/Widget.vue": `<template>\n  <p>{{ ns.shown }}</p>\n</template>\n\n<script setup lang="ts">\n${binding}\n</script>\n`,
-        "src/barrel.ts": 'export * as ns from "./inner.js";\n',
-        "src/whole.ts": 'export * as default from "./inner.js";\n',
-        "src/inner.ts": "export const shown = 1;\nexport const hidden = 2;\n",
-      });
+      const root = writeProject(
+        isolatedFiles({
+          "package.json": '{ "name": "@example/ns", "private": true, "type": "module" }\n',
+          "src/main.ts": 'import Widget from "./Widget.vue";\nconsole.log(Widget);\n',
+          "src/Widget.vue": `<template>\n  <p>{{ ns.shown }}</p>\n</template>\n\n<script setup lang="ts">\n${binding}\n</script>\n`,
+          "src/barrel.ts": 'export * as ns from "./inner.js";\n',
+          "src/whole.ts": 'export * as default from "./inner.js";\n',
+          "src/inner.ts": "export const shown = 1;\nexport const hidden = 2;\n",
+        }),
+      );
       const into = mkdtempSync(join(tmpdir(), "deadset-ts-component-namespace-"));
       const got = analyze(
         '{"target":{"kind":"application"},"ts":{"entry_files":["src/main.ts"]}}\n',
@@ -215,16 +218,18 @@ describe("a component file's import binding of a module namespace", () => {
   );
 
   it("keeps every export of a module a declare module declaration holds, and not every member of a namespace", () => {
-    const root = writeProject({
-      "package.json": '{ "name": "@example/ns", "private": true, "type": "module" }\n',
-      "src/main.ts": 'import Widget from "./Widget.vue";\nconsole.log(Widget);\n',
-      "src/Widget.vue":
-        '<template>\n  <p>{{ amb.shown }} {{ N.shown }}</p>\n</template>\n\n<script setup lang="ts">\nimport * as amb from "ambient";\nimport { N } from "./n.js";\n</script>\n',
-      "src/ambient.ts":
-        'declare module "ambient" {\n  export const shown: number;\n  export const hidden: number;\n}\n',
-      "src/n.ts":
-        "export namespace N {\n  export const shown = 1;\n  export const hidden = 2;\n}\n",
-    });
+    const root = writeProject(
+      isolatedFiles({
+        "package.json": '{ "name": "@example/ns", "private": true, "type": "module" }\n',
+        "src/main.ts": 'import Widget from "./Widget.vue";\nconsole.log(Widget);\n',
+        "src/Widget.vue":
+          '<template>\n  <p>{{ amb.shown }} {{ N.shown }}</p>\n</template>\n\n<script setup lang="ts">\nimport * as amb from "ambient";\nimport { N } from "./n.js";\n</script>\n',
+        "src/ambient.ts":
+          'declare module "ambient" {\n  export const shown: number;\n  export const hidden: number;\n}\n',
+        "src/n.ts":
+          "export namespace N {\n  export const shown = 1;\n  export const hidden = 2;\n}\n",
+      }),
+    );
     const into = mkdtempSync(join(tmpdir(), "deadset-ts-component-namespace-"));
     const got = analyze(
       '{"target":{"kind":"application"},"ts":{"entry_files":["src/main.ts"]}}\n',
@@ -345,15 +350,17 @@ describe("component files read by their own framework's parser", () => {
   let retained: string[];
 
   beforeAll(() => {
-    written = writeProject({
-      "package.json": '{ "name": "app", "private": true, "type": "module" }\n',
-      "src/main.ts":
-        'import View from "./View.vue";\nimport Card from "./Card.svelte";\nexport const all = [View, Card];\n',
-      "src/View.vue":
-        '<template><p :title="`${row.note"></p><p :alt="`${row.not"></p></template>\n<script lang="ts">\ninterface Row {\n  note: string;\n  not: string;\n}\nconst row: Row = { note: "", not: "" };\n</script>\n',
-      "src/Card.svelte":
-        '<script lang="ts">\ninterface Item {\n  shown: string;\n  hidden: string;\n}\nconst item: Item = { shown: "", hidden: "" };\n</script>\n<!-->{item.hidden}\n<div>\n<script>const inside = 1;</script>\n</div>\n<!-- -->\n<p>{item.shown}</p>\n',
-    });
+    written = writeProject(
+      isolatedFiles({
+        "package.json": '{ "name": "app", "private": true, "type": "module" }\n',
+        "src/main.ts":
+          'import View from "./View.vue";\nimport Card from "./Card.svelte";\nexport const all = [View, Card];\n',
+        "src/View.vue":
+          '<template><p :title="`${row.note"></p><p :alt="`${row.not"></p></template>\n<script lang="ts">\ninterface Row {\n  note: string;\n  not: string;\n}\nconst row: Row = { note: "", not: "" };\n</script>\n',
+        "src/Card.svelte":
+          '<script lang="ts">\ninterface Item {\n  shown: string;\n  hidden: string;\n}\nconst item: Item = { shown: "", hidden: "" };\n</script>\n<!-->{item.hidden}\n<div>\n<script>const inside = 1;</script>\n</div>\n<!-- -->\n<p>{item.shown}</p>\n',
+      }),
+    );
     into = mkdtempSync(join(tmpdir(), "deadset-ts-component-dialect-"));
     const config = '{"target":{"kind":"application"},"ts":{"entry_files":["src/main.ts"]}}\n';
     got = analyze(config, written, into);

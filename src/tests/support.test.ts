@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
+import { openFiltered } from "../../__test-helpers__/isolated.ts";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import type { InventorySymbol } from "../inventory.ts";
@@ -478,4 +479,19 @@ describe("the test-support files of a run", () => {
       ).sort(),
     ).toEqual(["bare.ts", "scheme.ts"]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a member only a test file reads", () => {
+    expect(
+      openFiltered({
+        "main.ts": 'import { T } from "./t.js";\nconsole.log(new T());\n',
+        "t.ts": "export class T { tested = 1; }\nexport function helper(): number { return 1; }\n",
+        "t.test.ts": 'import { T, helper } from "./t.js";\nvoid new T().tested;\nvoid helper();\n',
+      }),
+    ).toEqual({ removed: ["DS1102 T.tested"], added: [] });
+  }, 60_000);
 });

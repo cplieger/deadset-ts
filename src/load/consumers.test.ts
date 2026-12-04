@@ -7,6 +7,7 @@ import { nodeHost } from "../../bin/node-host.ts";
 import { TSCONFIG } from "../../__test-helpers__/projects.ts";
 import type { Host } from "../host.ts";
 import { run, type Writer } from "../run.ts";
+import { isolatedFiles } from "../../__test-helpers__/isolated.ts";
 
 /** The bound on one case, each of which loads a target and its consumers. */
 const LOAD_TIMEOUT = 60_000;
@@ -43,6 +44,7 @@ function workspace(files: Readonly<Record<string, string>>): string {
     "consumer/package.json": manifest("@example/consumer"),
     ...files,
   };
+  Object.assign(written, isolatedFiles(written));
   for (const [path, text] of Object.entries(written)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);

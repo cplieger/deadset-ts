@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { openFiltered } from "../../__test-helpers__/isolated.ts";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { resolve } from "../resolve.ts";
@@ -215,4 +216,18 @@ describe("a read rule whose question the checker leaves unanswered", () => {
       ),
     ).toEqual([]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a member a literal element access reads beside one nothing reads", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          'interface R { read: number; unread: number }\nconst r: R = { read: 1, unread: 2 };\nconsole.log(r["read"]);\n',
+      }),
+    ).toEqual({ removed: ["DS1301 R.unread"], added: [] });
+  }, 60_000);
 });

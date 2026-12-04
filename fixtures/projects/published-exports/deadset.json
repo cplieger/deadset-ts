@@ -1,3 +1,10 @@
 {
-  "target": { "kind": "library" }
+  "target": {
+    "kind": "library"
+  },
+  "exemptions": {
+    "disabled": [
+      "serialization-contract"
+    ]
+  }
 }

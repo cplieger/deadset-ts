@@ -9,6 +9,8 @@ on:
       - "starters/**"
       - "src/convention-rows.ts"
       - "src/conventions.ts"
+      - "package.json"
+      - "package-lock.json"
 
 permissions:
   contents: read
@@ -70,10 +72,12 @@ jobs:
 
   oracle:
     name: Serialized members against the runtime at a larger count
-    # A new counterexample is a bug report, so this runs unwatched only.
-    if: github.event_name != 'pull_request'
+    # On a pull request this is a check nothing requires: a dependency bump, a compiler
+    # nightly above all, is read here at the weekly count before it merges.
     runs-on: ubuntu-26.04
     timeout-minutes: 120
+    outputs:
+      details: ${{ steps.counterexample.outputs.details }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,11 +93,32 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      # Its own bound, under the job's, leaves the report step time to run after a timeout.
       - name: Run the runtime oracle
+        id: oracle
+        timeout-minutes: 100
         env:
           DEADSET_ORACLE_RUNS: "2000"
           DEADSET_ORACLE_SEED: ${{ github.run_number }}
-        run: npx vitest --run src/exemptions/serialization-contract.property.test.ts -t "a member serialized when the program runs"
+        run: |
+          set -o pipefail
+          npx vitest --run src/exemptions/serialization-contract.property.test.ts -t "a member serialized when the program runs" 2>&1 | tee "$RUNNER_TEMP/oracle.log"
+
+      # The tracker issue carries the shrunk input, so the failure can be replayed from it.
+      - name: Report the counterexample
+        id: counterexample
+        if: always() && steps.oracle.outcome != 'success' && steps.oracle.outcome != 'skipped'
+        env:
+          SEED: ${{ github.run_number }}
+        run: |
+          line=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/oracle.log" | grep -m1 '^Counterexample: ' || true)
+          delimiter="details_$(openssl rand -hex 8)"
+          {
+            echo "details<<$delimiter"
+            printf -- '- Run the runtime oracle: DEADSET_ORACLE_SEED=%s DEADSET_ORACLE_RUNS=2000, %s\n' \
+              "$SEED" "${line:-no Counterexample line in the log}"
+            echo "$delimiter"
+          } >>"$GITHUB_OUTPUT"
 
   notify:
     needs: [pinned, latest, oracle]
@@ -106,3 +131,6 @@ jobs:
     with:
       workflow: ${{ github.workflow }}
       run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # A job that ended before its report step still names its seed.
+      details: >-
+        ${{ needs.oracle.outputs.details || (needs.oracle.result != 'success' && needs.oracle.result != 'skipped' && format('- Run the runtime oracle - DEADSET_ORACLE_SEED={0} DEADSET_ORACLE_RUNS=2000, no counterexample reported', github.run_number)) || '' }}

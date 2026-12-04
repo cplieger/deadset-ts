@@ -7,10 +7,10 @@ import { nodeHost } from "../bin/node-host.ts";
 import { analyzeProject, TSCONFIG, writeProject } from "../__test-helpers__/projects.ts";
 import { readEmitterRun } from "./analysis.ts";
 import { DETECTORS } from "./exemptions/detectors.ts";
-import { resolve } from "./resolve.ts";
 import { run, type Writer } from "./run.ts";
 import { scopeForDir } from "./scope.ts";
 import { openEngine, type Engine, type EngineOptions } from "./session.ts";
+import { resolveIsolated } from "../__test-helpers__/isolated.ts";
 
 /** The bound on one case, each of which loads a whole target. */
 const LOAD_TIMEOUT = 60_000;
@@ -120,6 +120,8 @@ function factsOf(
       target: { kind: "application" },
       analysis: { min_confidence: minConfidence },
       ts: { entry_files: ["src/main.ts"] },
+      // Isolates the schema reads from the serializer class's open retention.
+      exemptions: { disabled: ["serialization-contract"] },
     }),
     "package.json": '{ "name": "@example/app", "private": true, "type": "module" }\n',
     "tsconfig.json": TSCONFIG,
@@ -247,7 +249,7 @@ function readerWrites(files: Readonly<Record<string, string>>): readonly string[
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const { config } = resolve({
+  const { config } = resolveIsolated({
     repository: {
       text: JSON.stringify({
         target: { kind: "application" },
