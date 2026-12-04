@@ -2,7 +2,7 @@
   "corpus_version": "7.0.0",
   "product": { "name": "deadset-ts", "version": "0.1.0", "language": "ts" },
   "result": "pass",
-  "totals": { "fixtures": 433, "pass": 432, "gap": 0, "fail": 0, "pending": 1 },
+  "totals": { "fixtures": 434, "pass": 433, "gap": 0, "fail": 0, "pending": 1 },
   "fixtures": [
     {
       "fixture": "abstract-member-through-this",
@@ -2862,6 +2862,25 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "declaration-file-beside-an-edge-side-member",
+      "result": "pass",
+      "expectations": [
+        { "symbol": "Bridge", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "declarations",
+          "result": "pass",
+          "actual": {
+            "report": "DS1602",
+            "symbol_kind": "file",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          }
+        },
+        { "symbol": "dispatch", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
     },
