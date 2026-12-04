@@ -11,13 +11,7 @@ import { KINDS } from "../kinds.ts";
 import { positionKey } from "../position.ts";
 import { declarationKey } from "../ref.ts";
 import { isPartSubject, isRowSubject } from "../suppression/records.ts";
-import {
-  cappedPublished,
-  claimed,
-  coherent,
-  publishedCeiling,
-  rootsCeiling,
-} from "./confidence.ts";
+import { cappedInOrder, claimed, publishedCeiling, rootsCeiling } from "./confidence.ts";
 import { severityOf } from "./dials.ts";
 import { namesSubject } from "./draft.ts";
 import type { EmitterInput } from "./emitter.ts";
@@ -186,5 +180,5 @@ export function completed(
           : { ...finding.details, removesLastUseOf: lastUses },
     };
   });
-  return cappedPublished(coherent(done, placement.dead), published, publishedCeiling(input));
+  return cappedInOrder(done, published, publishedCeiling(input), placement.dead);
 }

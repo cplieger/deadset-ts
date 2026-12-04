@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Confidence } from "../contract/contract.generated.ts";
 import type { CompletedFinding } from "../finding.ts";
-import { cappedPublished, publishedCeiling } from "./confidence.ts";
+import { cappedInOrder, cappedPublished, coherent, publishedCeiling } from "./confidence.ts";
+import { withheldOf } from "./dials.ts";
 import type { EmitterInput } from "./emitter.ts";
 
 const ONE = "@example/consumer";
@@ -77,7 +78,7 @@ describe("the cap of the published API", () => {
       componentConfidence: confidence,
     }) as unknown as CompletedFinding;
 
-  it("lowers only an unused-export finding about the published API, and only its confidence", () => {
+  it("lowers only an unused-export finding about the published API, its confidence and its component confidence", () => {
     const got = cappedPublished(
       [
         finding("DS1001", "certain"),
@@ -92,16 +93,69 @@ describe("the cap of the published API", () => {
     expect(
       got.map((one) => [one.code, one.confidence, one.reachabilityClass, one.componentConfidence]),
     ).toEqual([
-      ["DS1001", "possible", "certain", "certain"],
+      ["DS1001", "possible", "certain", "possible"],
       ["DS1001", "certain", "certain", "certain"],
       ["DS1003", "certain", "certain", "certain"],
-      ["DS1001", "possible", "certain", "probable"],
+      ["DS1001", "possible", "certain", "possible"],
     ]);
+  });
+
+  it("gives no component confidence to a finding that carried none", () => {
+    const [got] = cappedPublished(
+      [{ code: "DS1001", confidence: "certain" } as unknown as CompletedFinding],
+      [true],
+      "possible",
+    );
+
+    expect(got).toEqual({ code: "DS1001", confidence: "possible" });
   });
 
   it("never raises a confidence above the one the finding carried", () => {
     const got = cappedPublished([finding("DS1001", "possible")], [true], "certain");
 
     expect(got.map((one) => one.confidence)).toEqual(["possible"]);
+  });
+});
+
+describe("a capped root of a dead component under the default minimum", () => {
+  // A published export nothing calls, the root, and a member that falls with it alone.
+  const component = (root: boolean) => ({ id: "deadset-ts/c-0001", root });
+  const findings = [
+    {
+      code: "DS1001",
+      severity: "deny",
+      confidence: "certain",
+      componentConfidence: "certain",
+      reachabilityClass: "certain",
+      component: component(true),
+    },
+    {
+      code: "DS1003",
+      severity: "deny",
+      confidence: "certain",
+      reachabilityClass: "certain",
+      component: component(false),
+    },
+  ] as unknown as CompletedFinding[];
+  const published = [true, false];
+  const dead = new Set(["deadset-ts/c-0001"]);
+  const input = {
+    config: { analysis: { min_confidence: "probable" }, severity: {} },
+  } as unknown as EmitterInput;
+
+  it("carries the ceiling to the member, so the minimum withholds the component whole and counts none at certain", () => {
+    const got = cappedInOrder(findings, published, "possible", dead);
+
+    expect(got.map((one) => [one.code, one.confidence])).toEqual([
+      ["DS1001", "possible"],
+      ["DS1003", "possible"],
+    ]);
+    expect(withheldOf(input, got)).toEqual({ certain: 0, probable: 0, possible: 2 });
+  });
+
+  it("would count the member at certain if the ceiling came after the component cap", () => {
+    const late = cappedPublished(coherent(findings, dead), published, "possible");
+
+    expect(withheldOf(input, late).certain).toBe(1);
   });
 });

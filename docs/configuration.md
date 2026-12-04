@@ -27,7 +27,7 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | `analysis.consumer_tests` | `test` | How a reference from a consumer's test file counts: `test` or `production` |
 | `analysis.template_dirs` | `[]` | Directories below the target whose templates the `template-field` exemption reads for member names |
 | `analysis.template_delimiters` | `{{` and `}}` | The action delimiters those templates use, as `left` and `right` |
-| `consumers.complete` | `false` | Declares that the scope document lists every consumer of a library's published API. Without it, an unused export of the published API is at most `possible` |
+| `consumers.complete` | `false` | Declares that the scope document lists every consumer of a library's published API. Without it, an unused export of the published API is at most `possible`, and so is every finding that falls with it |
 | `roots.patterns` | `[]` | Symbol references as findings spell them, path segments percent-encoded, or patterns over them, kept live without a reference. An entry that matches nothing is `DS9004` and fails the run |
 | `severity` | `{}` | A severity per code (`DS1501`) or family (`DS18`): `allow`, `warn` or `deny` |
 | `exemptions.disabled` | `[]` | Exemption classes switched off, to test whether one hides a defect |

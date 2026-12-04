@@ -3,9 +3,9 @@
  * subject, applied in the order grammar/analysis/confidence.md gives. A finding's own
  * reachability class is capped by its kind's ceiling, then by the roots ceiling, then, for
  * a test of dead code, by the classes of what it tests; code only tests use lowers the
- * finding to `possible` on its own; and every finding of a dead component is then capped
- * by the lowest confidence among the component's root findings. Last, an unused-export
- * finding about a library's published API is capped at the published-API ceiling on its own.
+ * finding to `possible` on its own; an unused-export finding about a library's published API
+ * is capped at the published-API ceiling; and last every finding of a dead component is
+ * capped by the lowest confidence among the component's root findings.
  */
 
 import { CODE, type Confidence } from "../contract/contract.generated.ts";
@@ -124,8 +124,10 @@ export function publishedCeiling(input: EmitterInput): Confidence {
 
 /**
  * The findings with each unused-export finding about the published API, as `published` marks
- * them in order, capped at the run's published-API ceiling. The cap is the finding's own: its
- * reachability class, its component confidence and every other finding keep what they had.
+ * them in order, capped at the run's published-API ceiling, before {@link coherent}. Its
+ * reachability class keeps what it had. A component confidence the finding carries is capped
+ * with it, so the component cap carries the ceiling to every finding of the root's dead
+ * component, and the dials withhold or report that component whole, as confidence.28 states.
  */
 export function cappedPublished(
   findings: readonly CompletedFinding[],
@@ -134,7 +136,27 @@ export function cappedPublished(
 ): readonly CompletedFinding[] {
   return findings.map((finding, at) =>
     published[at] === true && finding.code === CODE.unusedExported
-      ? { ...finding, confidence: capped(finding.confidence, ceiling) }
+      ? {
+          ...finding,
+          confidence: capped(finding.confidence, ceiling),
+          ...(finding.componentConfidence === undefined
+            ? {}
+            : { componentConfidence: capped(finding.componentConfidence, ceiling) }),
+        }
       : finding,
   );
+}
+
+/**
+ * The findings capped by the published-API ceiling and then by the component cap, in the order
+ * grammar/analysis/confidence.md (confidence.30) gives, so the component cap carries the ceiling
+ * to every finding of a capped root's dead component.
+ */
+export function cappedInOrder(
+  findings: readonly CompletedFinding[],
+  published: readonly boolean[],
+  ceiling: Confidence,
+  dead: ReadonlySet<string>,
+): readonly CompletedFinding[] {
+  return coherent(cappedPublished(findings, published, ceiling), dead);
 }
