@@ -78,12 +78,12 @@ const LOAD_TIMEOUT = 60_000;
 /** The bound on the case that loads the repository's own source, the largest target here. */
 const SOURCE_TIMEOUT = 180_000;
 
-/** Whether a corpus fixture's run ends with a setup failure, which leaves no finding to check. */
-function endsInSetupFailure(name: string): boolean {
+/** Whether a corpus fixture's run ends with a run or setup failure, which leaves no finding to check. */
+function endsInFailure(name: string): boolean {
   const expectation = JSON.parse(
     readFileSync(fixture("corpus", name, "expect.json"), "utf8"),
   ) as Record<string, unknown>;
-  return expectation["setup_failure"] !== undefined;
+  return expectation["failure"] !== undefined;
 }
 
 /**
@@ -96,7 +96,7 @@ function targets(): [string, string][] {
     fixture("projects", name),
   ]);
   const corpus = readdirSync(fixture("corpus"))
-    .filter((name) => !endsInSetupFailure(name))
+    .filter((name) => !endsInFailure(name))
     .map((name): [string, string] => [`corpus/${name}`, fixture("corpus", name, "ts", "target")]);
   return [...projects, ...corpus];
 }

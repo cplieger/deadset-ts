@@ -268,21 +268,39 @@ describe("the report", () => {
     });
   });
 
-  it("carries every declared gap, ordered by its compact encoding, a symbol only where one is declared", () => {
+  it("carries every declared gap with the code row it names, ordered by its compact encoding", () => {
     const report = buildReport(
       input(result([]), {
         declaredGaps: [
-          { fixture: "zeta", capability: "DS1001", reason: "Not loaded." },
-          { fixture: "alpha", symbol: "Row", capability: "reflective-lookup", reason: "Resolved." },
-          { fixture: "alpha", capability: "DS1503", reason: "Not narrowed." },
+          {
+            fixture: "zeta",
+            symbol: "Load",
+            capability: "DS1001",
+            rule: "program.6",
+            reason: "Not loaded.",
+          },
+          {
+            fixture: "alpha",
+            symbol: "Row",
+            capability: "DS1002",
+            rule: "roots.2",
+            reason: "Resolved.",
+          },
+          {
+            fixture: "alpha",
+            symbol: "Narrow",
+            capability: "DS1503",
+            rule: "bindings.3",
+            reason: "Not narrowed.",
+          },
         ],
       }),
     );
 
     expect(report.declared_gaps).toEqual([
-      { fixture: "alpha", capability: "DS1503", reason: "Not narrowed." },
-      { fixture: "alpha", symbol: "Row", capability: "reflective-lookup", reason: "Resolved." },
-      { fixture: "zeta", capability: "DS1001", reason: "Not loaded." },
+      { fixture: "alpha", symbol: "Narrow", capability: "DS1503", reason: "Not narrowed." },
+      { fixture: "alpha", symbol: "Row", capability: "DS1002", reason: "Resolved." },
+      { fixture: "zeta", symbol: "Load", capability: "DS1001", reason: "Not loaded." },
     ]);
     expect(Object.keys(report.declared_gaps[1] ?? {})).toEqual([
       "fixture",

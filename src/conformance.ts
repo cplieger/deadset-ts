@@ -16,12 +16,18 @@ export interface Conformance {
   readonly digest: string;
 }
 
-/** One capability this analyzer declines, as `conformance.json` declares it. */
+/**
+ * One finding this analyzer declines to report, as `conformance.json` declares it: the one
+ * code row of one fixture it covers, that row's report code and the rule stating it.
+ */
 export interface DeclaredGap {
   readonly fixture: string;
-  /** The one expectation the gap covers, where it is narrower than the fixture. */
-  readonly symbol?: string;
+  /** The logical name of the one code row the gap covers. */
+  readonly symbol: string;
+  /** The report code of that row. */
   readonly capability: string;
+  /** The id of the analysis rule that states the finding, one the fixture cites. */
+  readonly rule: string;
   readonly reason: string;
 }
 

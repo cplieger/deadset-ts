@@ -5,7 +5,7 @@
     "ts"
   ],
   "target_kind": "application",
-  "min_confidence": "possible",
+  "reported_at": "possible",
   "entry_files": [
     "scripts/stryker-ci-reporter.mjs"
   ],
@@ -27,7 +27,7 @@
     },
     {
       "symbol": "CiReporter.inject",
-      "report": "none"
+      "report": "none", "witnesses": ["references-ts.43"]
     },
     {
       "symbol": "CiReporter.onMutationTestingPlanReady",

@@ -269,7 +269,7 @@ function canonicalStale(a: wire.StaleSuppressionsEntry, b: wire.StaleSuppression
 function wireGap(gap: DeclaredGap): wire.DeclaredGapsEntry {
   return {
     fixture: gap.fixture,
-    ...(gap.symbol === undefined ? {} : { symbol: gap.symbol }),
+    symbol: gap.symbol,
     capability: gap.capability,
     reason: gap.reason,
   };

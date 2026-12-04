@@ -1,8 +1,8 @@
 {
   "corpus_version": "7.0.0",
   "product": { "name": "deadset-ts", "version": "0.1.0", "language": "ts" },
-  "result": "pass",
-  "totals": { "fixtures": 427, "pass": 426, "gap": 0, "fail": 0, "pending": 1 },
+  "result": "fail",
+  "totals": { "fixtures": 428, "pass": 427, "gap": 0, "fail": 1, "held": 0 },
   "fixtures": [
     {
       "fixture": "abstract-member-through-this",
@@ -2673,7 +2673,7 @@
     },
     {
       "fixture": "dead-store-overwritten-on-every-branch",
-      "result": "pending",
+      "result": "pass",
       "expectations": [
         {
           "symbol": "Initial",
@@ -5656,7 +5656,12 @@
       "fixture": "manifest-entry-shipped-from-build-directory",
       "result": "pass",
       "expectations": [
-        { "symbol": "IndexFile", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "IndexFile",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "add", "result": "pass", "actual": { "report": "none" } },
         {
           "symbol": "spare",
@@ -7596,10 +7601,30 @@
       "fixture": "part-suppression-on-published-api",
       "result": "pass",
       "expectations": [
-        { "symbol": "BothOnFirstLine", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "HeldAbove", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "HeldByEntry", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "ReadsEverything", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "BothOnFirstLine",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "HeldAbove",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "HeldByEntry",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "ReadsEverything",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         {
           "symbol": "StaleDirective",
           "result": "pass",
@@ -7610,7 +7635,18 @@
             "details": { "mechanism": "inline" }
           }
         },
-        { "symbol": "TrailingMethod", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "TrailingMethod",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Wrapped",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "WrappedFirst", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "WrappedSecond", "result": "pass", "actual": { "report": "none" } }
       ],
@@ -7703,6 +7739,42 @@
               "overlap": ["eslint no-useless-assignment", "@typescript-eslint/no-unused-vars"]
             }
           },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "branched",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "caught",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "finished",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "last",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "named",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "partial",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
           "suppression": { "suppressed": true, "stale": false }
         }
       ],
@@ -8039,11 +8111,23 @@
       "fixture": "published-accessor-pair-types",
       "result": "pass",
       "expectations": [
-        { "symbol": "Panel", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "Panel",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Reading.level",
+          "result": "pass",
+          "actual": { "report": "DS1301", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         {
           "symbol": "label",
           "result": "pass",
-          "actual": { "report": "none", "retained_by": ["serialization-contract"] }
+          "actual": { "report": "DS1003", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
         }
       ],
       "unexpected": []
@@ -8154,8 +8238,18 @@
       "result": "pass",
       "expectations": [
         { "symbol": "Catalog", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "Count", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "Exposed", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "Count",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Exposed",
+          "result": "pass",
+          "actual": { "report": "DS1003", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         {
           "symbol": "hidden",
           "result": "pass",
@@ -8374,7 +8468,12 @@
       "fixture": "published-namespace-value",
       "result": "pass",
       "expectations": [
-        { "symbol": "api", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "api",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "format", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
@@ -9943,7 +10042,12 @@
       "fixture": "target-kind-per-language-ts-library",
       "result": "pass",
       "expectations": [
-        { "symbol": "Kit", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "Kit",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         { "symbol": "shown", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
@@ -11165,10 +11269,30 @@
           "suppression": { "suppressed": true, "stale": false }
         },
         { "symbol": "Live", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "Make", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "Shared", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "TestMake", "result": "pass", "actual": { "report": "none" } },
-        { "symbol": "shared", "result": "pass", "actual": { "report": "none" } }
+        {
+          "symbol": "Make",
+          "result": "pass",
+          "actual": { "report": "DS1102", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Shared",
+          "result": "pass",
+          "actual": { "report": "DS1001", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "TestMake",
+          "result": "pass",
+          "actual": { "report": "DS1103", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "shared",
+          "result": "pass",
+          "actual": { "report": "DS1002", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        }
       ],
       "unexpected": []
     },
@@ -11725,6 +11849,13 @@
       "unexpected": []
     },
     {
+      "fixture": "unnameable-only-caller-ts",
+      "result": "fail",
+      "expectations": [],
+      "unexpected": [],
+      "message": "want every C0 and DEL character escaped on standard error; want a line starting \"run failure: unreportable-path: \" naming src/caller\\u{7F}.ts, got \"run failure: product-fault: deadset-ts built a report that breaks the report schema at /findings/0/position/path: pattern: \\\"src/caller.ts\\\" does not match ^(?:[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.\\\\.[^/\\\\x00-\\\\x1f\\\\x7f]+)(?:/(?:[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.\\\\.[^/\\\\x00-\\\\x1f\\\\x7f]+))*$: reinstall deadset-ts, and report the fault to its maintainers if a reinstalled deadset-ts fails the same way\""
+    },
+    {
       "fixture": "unnecessary-code-diagnostic",
       "result": "pass",
       "expectations": [
@@ -11762,7 +11893,12 @@
       "fixture": "unreferenced-test-file-export-reported-once",
       "result": "pass",
       "expectations": [
-        { "symbol": "api", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "api",
+          "result": "pass",
+          "actual": { "report": "DS1102", "confidence": "possible" },
+          "suppression": { "suppressed": true, "stale": false }
+        },
         {
           "symbol": "notCalled",
           "result": "pass",

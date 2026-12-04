@@ -2,7 +2,7 @@
   "description": "The conformance corpus: the fixtures every deadset analyzer passes as a condition of its release. corpus_version is the semantic version of the corpus as one unit, independent of the contract version in contract/contract.json and of this repository's release tags, because the two move for different reasons: the contract moves when a vocabulary or a schema changes, the corpus moves when a fixture is added, which happens each time an analyzer implements a kind. The first published corpus is 1.0.0, and no corpus version is below it, because the fixtures do not change without notice. The major number moves when an existing expectation changes its answer or a format field changes incompatibly, the minor when a fixture or an optional field is added, the patch when only descriptions change. A version names the next release of the corpus: every change between two releases moves it once, relative to the last released corpus, so a change made while the version already stands above that release by the level the change needs leaves it where it is. Every analyzer names the corpus version it answers in its conformance report, and a run against a corpus of another major version is not a conformance result.",
   "corpus_version": "7.0.0",
   "layout": {
-    "description": "Where the parts of a fixture live. A fixture is one directory under fixtures/, named by the value of its expectation file's name field. It holds exactly one expectation file and one rendering per language the expectation file lists. The Go rendering and the Protocol Buffers rendering are each one txtar archive whose sections are the files of the rendering, fixture.json among them; the TypeScript rendering is a directory holding the same files. Inside a rendering, the target being analyzed lives under the target directory and each consumer the expectation file names lives in a directory of that name at the rendering root, so a consumer named consumer is target/'s sibling consumer/. A fixture whose setup_failure class is missing-consumer holds no directory for a consumer that member's names lists, and the runner still declares that consumer at the path the directory would have, so the run meets a declared consumer that is absent. Every path in a manifest is relative to the rendering root, which is the archive for Go and for Protocol Buffers and the ts/ directory for TypeScript. In a Go rendering each consumer module requires the target module and carries a replace directive naming the target's path relative to the consumer directory, ../target, so the rendering loads with no network access. A Go rendering may also carry a dependency directory: a directory at the rendering root that is neither the target nor a consumer holds a second local module the target's own module file requires and replaces with that directory's path relative to the target, ../<dependency>, so the target resolves the requirement from the rendering rather than from a network. A dependency is named by nothing: the expectation file names its consumers, and every other directory at the rendering root is a dependency, which is what keeps it out of the consumer set the runner loads. A TypeScript rendering may carry an installed directory at the rendering root, holding one directory per installed package, each with its manifest, at the path below node_modules the package's name gives it; the runner renames the directory node_modules in its scratch copy, so the target resolves the installed manifests of its dependencies from the rendering, and the installed directory is neither the target nor a consumer. A TypeScript rendering may carry an installed directory inside the target directory as well, target/installed, which the runner renames target/node_modules, so the target holds a node_modules directory of its own, and the target resolves a package from it before the one at the rendering root, as a package is resolved from the nearest node_modules directory. Every other directory at the rendering root of a TypeScript rendering is copied as it is and is neither the target, a consumer nor an installed directory, so a file of the target can reach it by a relative path. A Go rendering may carry a go.work file at the rendering root, whose use directives list the target and directories at the rendering root, each of which is then a dependency rather than a consumer, resolved through the workspace rather than a replace directive.",
+    "description": "Where the parts of a fixture live. A fixture is one directory under fixtures/, named by the value of its expectation file's name field. It holds exactly one expectation file and one rendering per language the expectation file lists. The Go rendering and the Protocol Buffers rendering are each one txtar archive whose sections are the files of the rendering, fixture.json among them; the TypeScript rendering is a directory holding the same files. Inside a rendering, the target being analyzed lives under the target directory and each consumer the expectation file names lives in a directory of that name at the rendering root, so a consumer named consumer is target/'s sibling consumer/. A fixture whose failure class is missing-consumer holds no directory for a consumer that member's names lists, and the runner still declares that consumer at the path the directory would have, so the run meets a declared consumer that is absent. Every path in a manifest is relative to the rendering root, which is the archive for Go and for Protocol Buffers and the ts/ directory for TypeScript. In a Go rendering each consumer module requires the target module and carries a replace directive naming the target's path relative to the consumer directory, ../target, so the rendering loads with no network access. A Go rendering may also carry a dependency directory: a directory at the rendering root that is neither the target nor a consumer holds a second local module the target's own module file requires and replaces with that directory's path relative to the target, ../<dependency>, so the target resolves the requirement from the rendering rather than from a network. A dependency is named by nothing: the expectation file names its consumers, and every other directory at the rendering root is a dependency, which is what keeps it out of the consumer set the runner loads. A TypeScript rendering may carry an installed directory at the rendering root, holding one directory per installed package, each with its manifest, at the path below node_modules the package's name gives it; the runner renames the directory node_modules in its scratch copy, so the target resolves the installed manifests of its dependencies from the rendering, and the installed directory is neither the target nor a consumer. A TypeScript rendering may carry an installed directory inside the target directory as well, target/installed, which the runner renames target/node_modules, so the target holds a node_modules directory of its own, and the target resolves a package from it before the one at the rendering root, as a package is resolved from the nearest node_modules directory. Every other directory at the rendering root of a TypeScript rendering is copied as it is and is neither the target, a consumer nor an installed directory, so a file of the target can reach it by a relative path. A Go rendering may carry a go.work file at the rendering root, whose use directives list the target and directories at the rendering root, each of which is then a dependency rather than a consumer, resolved through the workspace rather than a replace directive.",
     "fixture_directory": "corpus/fixtures/<name>/",
     "expectation_file": "expect.json",
     "manifest_file": "fixture.json",
@@ -29,7 +29,9 @@
       "report": {
         "file": "contract/kinds.json",
         "field": "kinds[].code",
-        "also": ["none"],
+        "also": [
+          "none"
+        ],
         "description": "The code of a live issue kind, or the literal none for a subject that must not be reported."
       },
       "retained_by": {
@@ -67,10 +69,10 @@
         "field": "properties.notes.items.properties.kind.enum",
         "description": "The kinds of note a run's report may carry, which an entry of the expectation file's notes member names."
       },
-      "setup_failure": {
+      "failure": {
         "file": "contract/exit-codes.json",
         "field": "failure_classes.setup.classes[].class",
-        "description": "The classes of setup failure a run may end with, which the expectation file's setup_failure member names."
+        "description": "The classes of failure a run may end with, which the expectation file's failure member names: a class of the setup group, or the run class unreportable-path, which failure_classes.run.classes[].class declares and a file name no report can spell ends a run with."
       },
       "languages": {
         "file": "contract/languages.json",
@@ -81,21 +83,1957 @@
   },
   "subject_shapes": {
     "description": "Which shape each subject of a finding has, drawn from the symbol.kind vocabulary of contract/finding.schema.json, because the shape is what decides whether the suppression phase below applies to an expectation about that subject. A part is a piece of one declaration, judged by no liveness relation of its own and suppressed through the declaration its reference names, an import binding being a piece of its file whose reference is its own. A dependency is a row of a module file or a manifest that a dependency kind reports, judged by no liveness relation and bound by an ignore entry naming its reference and the file that declares it, never by an inline directive. A row is any other record of a document rather than a thing the program declares, judged by no relation and bound by no suppression, because a suppression record names a declaration or a dependency row. Every other kind is a declaration, suppressed at its own position, and is named by none of the lists: a kind these lists leave out is one. Every kind the finding schema lists as carrying no liveness relation is named by one of the three lists.",
-    "part": ["case", "import", "parameter", "receiver", "result", "statement", "store"],
-    "dependency": ["dependency", "module-directive"],
-    "row": ["configured-declaration", "edge", "file", "root", "suppression"]
+    "part": [
+      "case",
+      "import",
+      "parameter",
+      "receiver",
+      "result",
+      "statement",
+      "store"
+    ],
+    "dependency": [
+      "dependency",
+      "module-directive"
+    ],
+    "row": [
+      "configured-declaration",
+      "edge",
+      "file",
+      "root",
+      "suppression"
+    ]
   },
   "runner": {
     "description": "What an analyzer does with a fixture, stated so that two analyzers sharing no code answer it the same way.",
     "select": "The analyzer answers every fixture whose expectation file lists its language, and only through the rendering for that language. A fixture that lists the language and has no rendering for it fails the corpus, not the analyzer.",
-    "load": "The analyzer extracts or copies the rendering to a scratch directory, renaming a TypeScript rendering's installed directories, at the rendering root and in the target directory, node_modules, runs over target/ with the expectation file's target_kind as the configured target kind and each name in consumers as a loaded consumer rooted at the directory of that name, and leaves every file of the rendering byte-identical. It configures no build matrix, so a rendering whose files carry build constraints is analyzed under the matrix the analyzer derives from them, and it runs the analyzer with GOOS=linux and GOARCH=amd64 in its environment, so the host platform a Go matrix holds is linux-amd64 on every machine; the rendering's manifest declares the identifiers that matrix holds, and an expectation names configurations from that list. It declares the world the expectation file's closed_world member names and nothing further: consumers sets the configuration's consumers.complete, and matrix sets its analysis.matrix.complete together with its analysis.configurations, read from the identifiers the rendering's manifest declares because a matrix a run derived is never a complete one; each key is left at its default where the member does not name the fact, so a fixture that omits the member is analyzed under the open world and a kind whose precondition is a complete world reports nothing outside the parts the language closes. A Go main package and an internal/ directory tree are such parts, where DS1501 reports whatever closed_world names. It sets roots.patterns to the entries the expectation file's configured_roots member names and leaves that key at its default where the fixture omits the member, so a fixture that omits it is analyzed under the roots the analysis marks itself. It sets each key the expectation file's configured_declarations member names to the entries the member names under that key, in ascending order of logical name, and leaves every other such key at its default; an entry under ts.lifecycle_contracts.components or ts.lifecycle_contracts.bases is written as one ts.lifecycle_contracts entry of its own, holding that entry alone under the named list and the members the expectation file names for it. It sets analysis.min_confidence to the value the expectation file's min_confidence member names, and analysis.consumer_tests to the value its consumer_tests member names, and leaves each key at its default where the fixture omits the member. It sets the severity of each code the expectation file's severity member names to the value it names there, and leaves every other code at its default. It sets exemptions.disabled to the classes the expectation file's disabled_exemptions member names, and leaves the key at its default where the fixture omits the member. It sets ts.entry_files to the patterns the expectation file's entry_files member names and ts.disabled_conventions to the row names its disabled_conventions member names, and leaves each key at its default where the fixture omits the member. It leaves the edges document the rendering's target carries, deadset-edges.json, as it is.",
+    "load": "The analyzer extracts or copies the rendering to a scratch directory, renaming a TypeScript rendering's installed directories, at the rendering root and in the target directory, node_modules, runs over target/ with the expectation file's target_kind as the configured target kind and each name in consumers as a loaded consumer rooted at the directory of that name, and leaves every file of the rendering byte-identical. It configures no build matrix, so a rendering whose files carry build constraints is analyzed under the matrix the analyzer derives from them, and it runs the analyzer with GOOS=linux and GOARCH=amd64 in its environment, so the host platform a Go matrix holds is linux-amd64 on every machine; the rendering's manifest declares the identifiers that matrix holds, and an expectation names configurations from that list. It declares the world the expectation file's closed_world member names and nothing further: consumers sets the configuration's consumers.complete, and matrix sets its analysis.matrix.complete together with its analysis.configurations, read from the identifiers the rendering's manifest declares because a matrix a run derived is never a complete one; each key is left at its default where the member does not name the fact, so a fixture that omits the member is analyzed under the open world and a kind whose precondition is a complete world reports nothing outside the parts the language closes. A Go main package and an internal/ directory tree are such parts, where DS1501 reports whatever closed_world names. It sets roots.patterns to the entries the expectation file's configured_roots member names and leaves that key at its default where the fixture omits the member, so a fixture that omits it is analyzed under the roots the analysis marks itself. It sets each key the expectation file's configured_declarations member names to the entries the member names under that key, in ascending order of logical name, and leaves every other such key at its default; an entry under ts.lifecycle_contracts.components or ts.lifecycle_contracts.bases is written as one ts.lifecycle_contracts entry of its own, holding that entry alone under the named list and the members the expectation file names for it. It sets analysis.min_confidence to possible for the first analysis, and for the view analysis to the value the expectation file's reported_at member names, leaving the key at its default there where the fixture omits the member; a fixture whose reported_at is possible runs no view analysis. It sets analysis.consumer_tests to the value its consumer_tests member names, and leaves the key at its default where the fixture omits the member. It sets the severity of each code the expectation file's severity member names to the value it names there, and leaves every other code at its default. It sets exemptions.disabled to the classes the expectation file's disabled_exemptions member names, and leaves the key at its default where the fixture omits the member. It sets ts.entry_files to the patterns the expectation file's entry_files member names and ts.disabled_conventions to the row names its disabled_conventions member names, and leaves each key at its default where the fixture omits the member. It leaves the edges document the rendering's target carries, deadset-edges.json, as it is.",
     "resolve": "Each expectation's symbol is a fixture-local logical name. The analyzer maps it through the rendering's manifest to a file and a line, and a finding answers the expectation when its position is in that file on that line. A logical name the manifest does not carry, or carries without a file or a line, is a defect in the corpus. A logical name the expectation file's configured_roots member names is a configured root rather than a subject of the rendering: it maps through that member to the entry the runner configures, no rendering's manifest carries it, and a name both documents carry is a defect in the corpus. A logical name the configured_declarations member names is a configured declaration and resolves the same way: it maps through that member to the entry the runner configures, no rendering's manifest carries it, and a name two of the expectation file's members or the member and a manifest both carry is a defect in the corpus. The symbol an edge_evaluations entry names is a logical name of the rendering and resolves through its manifest as an expectation's does, and so does each name the type_error_skips member lists.",
-    "report_phase": "For an expectation whose report is a code, the analyzer must produce exactly one finding at the resolved position under that code, carrying the confidence the expectation names and, where the expectation names them, the symbol kind, the reachability class, the liveness relation and the configurations the finding holds in. Where the rendering's manifest spells a ref for the expectation's logical name, that finding carries the ref as its symbol.ref, compared bytewise, so the reference an analyzer writes is held to the one canonical spelling contract/grammar/symbol-ref.md fixes, its path segments encoded. An expectation that names a symbol kind states what the finding's subject is, so the runner reads the rule contract/finding.schema.json states on the liveness relation from it as well. That rule turns on the subject and on the code together: a finding whose subject kind or whose code that rule names must carry no liveness relation, and a finding naming neither must carry one. An expectation that names no symbol kind is answered without that check. Where the expectation names details, each member it names must equal the member of the same name in the finding's own details, compared value by value, and the members it does not name are not compared, so a row pins what it names and nothing further; a member the finding does not carry at all is a mismatch rather than an omission. A name_literal member names a logical name, which the analyzer maps through the rendering's manifest as it maps a symbol, and the finding's details.name_literal answers it when its position is in that file on that line. Where the expectation names component, each member it names must equal the member of the same name in the finding's own component, compared value by value, and the members it does not name are not compared. Where the expectation names fixability, the finding's own fixability must equal it. A rendering whose manifest names configurations_not_built is answered as well by the identifiers of the report's configurations_not_built array, which must equal that list. For an expectation whose report is none, the analyzer must produce no finding at the resolved position; where the expectation names retained_by, the analyzer's retained-symbol listing must name that position with exactly those classes. An expectation whose report is DS9003 is answered from the report's stale_suppressions array rather than from its findings, because a stale suppression is a record of that array and no finding: the analyzer must produce exactly one record whose position resolves to the row's, carrying the mechanism the row's details names, and the row's confidence and symbol kind are answered by the values contract/report.schema.json fixes for the rendering of a record, certain and suppression; where the row names beside, the record's message must end with those entries, spelled and ordered as contract/grammar/suppression.md \"Staleness\" writes them; such a row names no reachability class, no liveness relation and no configurations, because a record carries none. An expectation whose report is DS9004 is answered by the finding's subject rather than by its position: the analyzer must produce exactly one finding under that code whose subject reference is the configured_roots entry the row's logical name names, wherever the analyzer positions it, because that position is in the configuration document the runner wrote and not in a file of the rendering. An expectation whose logical name names a configured_roots entry and whose report is none states that the entry matched a symbol, so the analyzer must produce no finding under DS9004 naming that entry. An expectation whose report is DS9006 is answered by the finding's subject in the same way: the analyzer must produce exactly one finding under that code whose subject reference is the configured_declarations entry the row's logical name names, spelled as contract/finding.schema.json spells a configured declaration's reference, and whose position is in the configuration document the runner wrote, the line not compared. An expectation whose logical name names a configured_declarations entry and whose report is none states that the entry matched a declaration, so the analyzer must produce no finding under DS9006 naming that entry. An entry of the expectation file's edge_evaluations member is answered from the report's edge_evaluations array: the analyzer must produce exactly one record naming that edge and that side, carrying as its symbol the side's reference as the edges document spells it, compared bytewise, and that state, and for a dead side a finding under the entry's code whose position resolves to the entry's symbol. A finding a record carries is pending and appears nowhere else in the report, so a row whose position is the pending finding's answers as no finding there. Each name of the expectation file's type_error_skips member is answered from the report's type_error_skips array: the analyzer must produce at least one record whose path and line resolve to the name's file and line, the message not compared. Each entry of the expectation file's notes member is answered from the report's notes array: the analyzer must produce exactly one record of that kind and that path, the message not compared. Each entry of the expectation file's conventions_applied member is answered from the report's conventions_applied array: the analyzer must produce exactly one entry of that name, package, version and manifest. Where the expectation file names suppressions_in_effect, the report's totals.suppressions_in_effect must equal it, compared after this phase and before the suppression phase below rewrites the ignore file.",
-    "facts": "A fixture whose expectation file names facts is answered by the facts document of its first analysis as well: the runner hands the analyzer --facts with a path beside --report, and holds each entry to exactly one record of the entry's role whose symbol is the ref the rendering's manifest gives the entry's logical name, carrying the entry's schema, state, via and cap, and for a dead record a pending finding under the entry's report code at that name's position, and no member the entry omits. A record no entry names is not compared. A product its caller links into its own program, as a schema reader is, answers the same verbs and options in process and writes the same files a process would.",
+    "report_phase": "For an expectation whose report is a code, the analyzer must produce exactly one finding at the resolved position under that code, carrying the confidence the expectation names and, where the expectation names them, the symbol kind, the reachability class, the liveness relation and the configurations the finding holds in. An expectation whose code reports a subject that is no record names that subject by identity as well as by position: the rendering's manifest spells a ref for its logical name, and only a finding at the resolved position under that code carrying the ref as its symbol.ref, compared bytewise, answers it, so a finding about another subject on that line, or one naming a renamed enclosing declaration, answers nothing and is unexpected, and the reference an analyzer writes is held to the one canonical spelling contract/grammar/symbol-ref.md fixes, its path segments encoded. A record (a suppression without a reason, an unscoped entry, a stale suppression, a configured root or declaration) is matched by its own identity instead: its code at its position, or the configured entry it names. An expectation that names a symbol kind states what the finding's subject is, so the runner reads the rule contract/finding.schema.json states on the liveness relation from it as well. That rule turns on the subject and on the code together: a finding whose subject kind or whose code that rule names must carry no liveness relation, and a finding naming neither must carry one. An expectation that names no symbol kind is answered without that check. Where the expectation names details, each member it names must equal the member of the same name in the finding's own details, compared value by value, and the members it does not name are not compared, so a row pins what it names and nothing further; a member the finding does not carry at all is a mismatch rather than an omission. A name_literal member names a logical name, which the analyzer maps through the rendering's manifest as it maps a symbol, and the finding's details.name_literal answers it when its position is in that file on that line. Where the expectation names component, each member it names must equal the member of the same name in the finding's own component, compared value by value, and the members it does not name are not compared. Where the expectation names fixability, the finding's own fixability must equal it. A rendering whose manifest names configurations_not_built is answered as well by the identifiers of the report's configurations_not_built array, which must equal that list. For an expectation whose report is none, the analyzer must produce no finding at the resolved position; where the expectation names retained_by, the analyzer's retained-symbol listing must name that position with exactly those classes. An expectation whose report is DS9003 is answered from the report's stale_suppressions array rather than from its findings, because a stale suppression is a record of that array and no finding: the analyzer must produce exactly one record whose position resolves to the row's, carrying the mechanism the row's details names, and the row's confidence and symbol kind are answered by the values contract/report.schema.json fixes for the rendering of a record, certain and suppression; where the row names beside, the record's message must end with those entries, spelled and ordered as contract/grammar/suppression.md \"Staleness\" writes them; such a row names no reachability class, no liveness relation and no configurations, because a record carries none. An expectation whose report is DS9004 is answered by the finding's subject rather than by its position: the analyzer must produce exactly one finding under that code whose subject reference is the configured_roots entry the row's logical name names, wherever the analyzer positions it, because that position is in the configuration document the runner wrote and not in a file of the rendering. An expectation whose logical name names a configured_roots entry and whose report is none states that the entry matched a symbol, so the analyzer must produce no finding under DS9004 naming that entry. An expectation whose report is DS9006 is answered by the finding's subject in the same way: the analyzer must produce exactly one finding under that code whose subject reference is the configured_declarations entry the row's logical name names, spelled as contract/finding.schema.json spells a configured declaration's reference, and whose position is in the configuration document the runner wrote, the line not compared. An expectation whose logical name names a configured_declarations entry and whose report is none states that the entry matched a declaration, so the analyzer must produce no finding under DS9006 naming that entry. An entry of the expectation file's edge_evaluations member is answered from the report's edge_evaluations array: the analyzer must produce exactly one record naming that edge and that side, carrying as its symbol the side's reference as the edges document spells it, compared bytewise, and that state, and for a dead side a finding under the entry's code whose position resolves to the entry's symbol. A finding a record carries is pending and appears nowhere else in the report, so a row whose position is the pending finding's answers as no finding there. Each name of the expectation file's type_error_skips member is answered from the report's type_error_skips array: the analyzer must produce at least one record whose path and line resolve to the name's file and line, the message not compared. Each entry of the expectation file's notes member is answered from the report's notes array: the analyzer must produce exactly one record of that kind and that path, the message not compared. Each entry of the expectation file's conventions_applied member is answered from the report's conventions_applied array: the analyzer must produce exactly one entry of that name, package, version and manifest. Where the expectation file names suppressions_in_effect, the report's totals.suppressions_in_effect must equal it, compared after this phase and before the suppression phase below rewrites the ignore file.",
+    "facts": "A fixture whose expectation file names facts is answered by a facts document as well: the runner hands the analyzer --facts with a path beside --report in its first analysis and in its view analysis, answers the entries from the view analysis's document where one runs and from the first analysis's otherwise, and holds the view analysis's document to the first's but for each schema record dead there with a finding below the view's minimum, which the view publishes live with no finding (grammar/analysis/schemas.md schemas.20). It holds each entry to exactly one record of the entry's role whose symbol is the ref the rendering's manifest gives the entry's logical name, carrying the entry's schema, state, via and cap, and for a dead record a pending finding under the entry's report code at that name's position, and no member the entry omits. A record no entry names is not compared. A product its caller links into its own program, as a schema reader is, answers the same verbs and options in process and writes the same files a process would.",
     "closed_world": "The expectation list is exhaustive by position and by code. A finding fails the analyzer unless an expectation resolves to its position and names its code, so a second finding at a position an expectation names under another code fails it, and the corpus pins the absence of a false positive as firmly as the presence of a true one. A record of the report's stale_suppressions array counts as a finding at its own position, and a finding whose subject is a configured root or a configured declaration counts by the entry its subject names rather than by its position, so the two arms the report phase answers from are as exhaustive as the findings array. The edge_evaluations member is exhaustive in the same way: a record of the report's edge_evaluations array that no entry names, by edge and side, fails the analyzer, and a fixture that omits the member expects the array empty. The type_error_skips, notes and conventions_applied members are exhaustive in the same way: a record of the report's type_error_skips array that resolves to no name the member lists, or a record of its notes or conventions_applied array that no entry names, fails the analyzer, and a fixture that omits any of the three members expects that array empty.",
-    "setup_failure": "A fixture whose expectation file carries setup_failure is answered by the run's end rather than by a report: the analyzer must exit with the failure code contract/exit-codes.json names, report no finding, and print on standard error exactly one class line, a line opened by a group prefix of failure_classes, which starts with setup failure:, a space, the member's class, a colon and a space, and contains every string of the member's names. Such a fixture has no suppression phase and exercises the member's class as its one capability. A fixture of the class missing-consumer is loaded with every consumer its consumers member names declared at the directory of that name, including the ones the rendering does not hold.",
+    "failure": "A fixture whose expectation file carries failure is answered by the run's end rather than by a report. The runner first renames, in its scratch copy, each file the unnameable member lists, putting U+007F before the file's extension or at the end of a name with none, so no repository holds the name. It runs the analysis with --report and --facts naming fresh paths, and the analyzer must exit with the failure code contract/exit-codes.json names, print nothing on standard output, leave both paths absent, and print on standard error exactly one class line, a line opened by the group prefix of failure_classes that holds the member's class, setup failure: for a setup class and run failure: for a run class, followed by a space, the class, a colon and a space, that contains every string of the member's names. Under the class unreportable-path the names are exactly the renamed files' paths relative to the target, each character in U+0000 to U+001F or U+007F written as \\u{H}, H its uppercase hexadecimal code with no leading zero; the class line must name each with no path character on either side of it, and no line of standard error may hold such a character. Such a fixture has no suppression phase and exercises the member's class as its one capability. A fixture of the class missing-consumer is loaded with every consumer its consumers member names declared at the directory of that name, including the ones the rendering does not hold.",
     "suppression_phase": "The phase runs for every expectation whose report is a code about a subject the subject_shapes block above names a declaration, a part of one or a dependency, and for no other expectation, because contract/grammar/suppression.md binds a record to a declaration or to a dependency row: a part is suppressed through the declaration its reference names, a dependency through the entry naming its own reference, and a row reports a record of a document and no declaration, so no record can bind to it and the remedy for such a finding is the change it names or the severity the configuration gives its code. For the expectations the phase applies to, the analyzer writes the reported finding into the rendering's ignore file in the documented form, runs again over the same scratch copy, and must produce no finding at that position and no stale-suppression finding for the entry. Both languages run the same two phases, so a divergence in matching or scoping is a conformance failure.",
-    "capabilities": "The capabilities an expectation exercises are its report code when that is not none and each class in its retained_by. An analyzer that does not implement one records a declared gap naming the fixture and the capability, and the runner reports the expectation as a gap rather than as a pass or a fail. An expectation with report none and no retained_by exercises no capability and admits no gap. The fixture-level members exercise capabilities of their own: setup_failure its class, type_error_skips the capability type-error-skips, each notes entry its kind, each conventions_applied entry the name of its row, and each disabled_conventions entry the name it disables, so an analyzer whose table carries no row of that name declares a gap naming it.",
-    "results": "Each fixture ends as pass, gap or fail. An expectation the analyzer neither answers nor declares a gap for is a fail, never a silence."
+    "capabilities": "A declared gap names one code row of one fixture: the fixture, the row's logical name, the row's report code and the rule of the analysis pages that states the finding, one the fixture cites and the product's language follows. The runner admits it only where the results record of the product's last tagged release, handed to the run, already lacked that finding, in a fixture that record marks pending or a row it reports as the same gap, so no row the tagged release passed or failed becomes a gap. An admitted gap reports its row as a gap only where the analysis is clean and holds no finding at the row's site; a row it names that the analyzer answers as written fails, and so does a finding at the site under any code or confidence. A none row, a retention class and a fixture-level member admit no gap.",
+    "results": "Each fixture ends as pass, gap or fail. An expectation the analyzer neither answers nor declares a gap for is a fail, never a silence. The run's result is fail when any fixture fails; otherwise it is diagnostic when the run answered a selection of fixtures rather than every fixture of its language, or answered none, and a diagnostic result is never a release pass; otherwise it is pass."
+  },
+  "rules": {
+    "description": "Every rule the analysis pages state, the index page contract/grammar/analysis.md among them, by its id. liveness lists each rule that adds a root, a use or a retention, as analysis.1 names them, and not_liveness every other rule, each with its language scope: the languages that follow it, which a fixture citing it lists no language outside of. A rule is in exactly one of the two. A liveness rule is pinned in a language of its scope only by a none row of a fixture listing that language whose witnesses member names it, reviewed as a row whose answer depends on that rule; any other rule is pinned by a fixture citing it. uncited lists every rule not so pinned in full, and no rule that is, each under one class: defines-a-term, a rule that names a term or a structure the other rules use and decides no answer of its own; refusal-only, a rule whose one outcome is a failure a command-line vector pins, named by vector; witness-owed, a rule whose witness no fixture holds yet, named by the ledger row that owes it; runner-cannot-render, a rule no rendering can exercise, with the limit that stops the runner and the product tests that pin it instead. A liveness rule is listed only as witness-owed or runner-cannot-render.",
+    "liveness": {
+      "bindings.11": [
+        "go",
+        "ts"
+      ],
+      "bindings.12": [
+        "go",
+        "ts"
+      ],
+      "bindings.13": [
+        "go",
+        "ts"
+      ],
+      "bindings.14": [
+        "go",
+        "ts"
+      ],
+      "bindings.15": [
+        "go",
+        "ts"
+      ],
+      "bindings.16": [
+        "go",
+        "ts"
+      ],
+      "bindings.17": [
+        "go",
+        "ts"
+      ],
+      "confidence.16": [
+        "go",
+        "ts"
+      ],
+      "confidence.17": [
+        "go",
+        "ts"
+      ],
+      "confidence.18": [
+        "go",
+        "ts"
+      ],
+      "confidence.19": [
+        "go",
+        "ts"
+      ],
+      "conventions.10": [
+        "ts"
+      ],
+      "conventions.11": [
+        "ts"
+      ],
+      "conventions.12": [
+        "ts"
+      ],
+      "conventions.13": [
+        "ts"
+      ],
+      "conventions.14": [
+        "ts"
+      ],
+      "conventions.2": [
+        "ts"
+      ],
+      "conventions.3": [
+        "ts"
+      ],
+      "conventions.4": [
+        "ts"
+      ],
+      "conventions.5": [
+        "ts"
+      ],
+      "conventions.6": [
+        "ts"
+      ],
+      "conventions.7": [
+        "ts"
+      ],
+      "conventions.8": [
+        "ts"
+      ],
+      "conventions.9": [
+        "ts"
+      ],
+      "matrix.4": [
+        "go",
+        "ts"
+      ],
+      "matrix.5": [
+        "go",
+        "ts"
+      ],
+      "matrix.6": [
+        "go",
+        "ts"
+      ],
+      "program.17": [
+        "ts"
+      ],
+      "program.20": [
+        "ts"
+      ],
+      "program.22": [
+        "ts"
+      ],
+      "program.23": [
+        "ts"
+      ],
+      "program.24": [
+        "ts"
+      ],
+      "program.25": [
+        "ts"
+      ],
+      "program.33": [
+        "go",
+        "ts"
+      ],
+      "program.38": [
+        "ts"
+      ],
+      "program.7": [
+        "go"
+      ],
+      "program.8": [
+        "go"
+      ],
+      "references-go.1": [
+        "go"
+      ],
+      "references-go.10": [
+        "go"
+      ],
+      "references-go.11": [
+        "go"
+      ],
+      "references-go.12": [
+        "go"
+      ],
+      "references-go.13": [
+        "go"
+      ],
+      "references-go.14": [
+        "go"
+      ],
+      "references-go.15": [
+        "go"
+      ],
+      "references-go.16": [
+        "go"
+      ],
+      "references-go.2": [
+        "go"
+      ],
+      "references-go.3": [
+        "go"
+      ],
+      "references-go.4": [
+        "go"
+      ],
+      "references-go.5": [
+        "go"
+      ],
+      "references-go.6": [
+        "go"
+      ],
+      "references-go.7": [
+        "go"
+      ],
+      "references-go.8": [
+        "go"
+      ],
+      "references-go.9": [
+        "go"
+      ],
+      "references-ts.1": [
+        "ts"
+      ],
+      "references-ts.10": [
+        "ts"
+      ],
+      "references-ts.11": [
+        "ts"
+      ],
+      "references-ts.12": [
+        "ts"
+      ],
+      "references-ts.13": [
+        "ts"
+      ],
+      "references-ts.14": [
+        "ts"
+      ],
+      "references-ts.15": [
+        "ts"
+      ],
+      "references-ts.16": [
+        "ts"
+      ],
+      "references-ts.17": [
+        "ts"
+      ],
+      "references-ts.18": [
+        "ts"
+      ],
+      "references-ts.19": [
+        "ts"
+      ],
+      "references-ts.2": [
+        "ts"
+      ],
+      "references-ts.20": [
+        "ts"
+      ],
+      "references-ts.21": [
+        "ts"
+      ],
+      "references-ts.22": [
+        "ts"
+      ],
+      "references-ts.23": [
+        "ts"
+      ],
+      "references-ts.24": [
+        "ts"
+      ],
+      "references-ts.25": [
+        "ts"
+      ],
+      "references-ts.26": [
+        "ts"
+      ],
+      "references-ts.27": [
+        "ts"
+      ],
+      "references-ts.28": [
+        "ts"
+      ],
+      "references-ts.29": [
+        "ts"
+      ],
+      "references-ts.3": [
+        "ts"
+      ],
+      "references-ts.30": [
+        "ts"
+      ],
+      "references-ts.31": [
+        "ts"
+      ],
+      "references-ts.32": [
+        "ts"
+      ],
+      "references-ts.33": [
+        "ts"
+      ],
+      "references-ts.35": [
+        "ts"
+      ],
+      "references-ts.37": [
+        "ts"
+      ],
+      "references-ts.38": [
+        "ts"
+      ],
+      "references-ts.39": [
+        "ts"
+      ],
+      "references-ts.4": [
+        "ts"
+      ],
+      "references-ts.40": [
+        "ts"
+      ],
+      "references-ts.41": [
+        "ts"
+      ],
+      "references-ts.42": [
+        "ts"
+      ],
+      "references-ts.43": [
+        "ts"
+      ],
+      "references-ts.44": [
+        "ts"
+      ],
+      "references-ts.5": [
+        "ts"
+      ],
+      "references-ts.6": [
+        "ts"
+      ],
+      "references-ts.7": [
+        "ts"
+      ],
+      "references-ts.8": [
+        "ts"
+      ],
+      "references-ts.9": [
+        "ts"
+      ],
+      "roots.1": [
+        "go",
+        "ts"
+      ],
+      "roots.10": [
+        "ts"
+      ],
+      "roots.11": [
+        "ts"
+      ],
+      "roots.12": [
+        "ts"
+      ],
+      "roots.13": [
+        "ts"
+      ],
+      "roots.14": [
+        "ts"
+      ],
+      "roots.15": [
+        "ts"
+      ],
+      "roots.16": [
+        "ts"
+      ],
+      "roots.17": [
+        "ts"
+      ],
+      "roots.18": [
+        "ts"
+      ],
+      "roots.19": [
+        "ts"
+      ],
+      "roots.2": [
+        "ts"
+      ],
+      "roots.20": [
+        "ts"
+      ],
+      "roots.21": [
+        "ts"
+      ],
+      "roots.22": [
+        "ts"
+      ],
+      "roots.23": [
+        "ts"
+      ],
+      "roots.24": [
+        "ts"
+      ],
+      "roots.25": [
+        "go"
+      ],
+      "roots.26": [
+        "go"
+      ],
+      "roots.27": [
+        "go"
+      ],
+      "roots.28": [
+        "go"
+      ],
+      "roots.29": [
+        "go"
+      ],
+      "roots.3": [
+        "ts"
+      ],
+      "roots.30": [
+        "go"
+      ],
+      "roots.31": [
+        "go"
+      ],
+      "roots.4": [
+        "ts"
+      ],
+      "roots.5": [
+        "ts"
+      ],
+      "roots.6": [
+        "ts"
+      ],
+      "roots.7": [
+        "ts"
+      ],
+      "roots.8": [
+        "ts"
+      ],
+      "roots.9": [
+        "ts"
+      ],
+      "schemas.19": [
+        "proto"
+      ],
+      "schemas.2": [
+        "proto"
+      ],
+      "schemas.24": [
+        "proto"
+      ],
+      "schemas.5": [
+        "proto"
+      ],
+      "schemas.6": [
+        "proto"
+      ],
+      "schemas.7": [
+        "proto"
+      ],
+      "schemas.8": [
+        "proto"
+      ],
+      "tests.10": [
+        "go",
+        "ts"
+      ],
+      "tests.3": [
+        "go",
+        "ts"
+      ],
+      "tests.4": [
+        "go",
+        "ts"
+      ],
+      "tests.5": [
+        "go",
+        "ts"
+      ],
+      "tests.6": [
+        "go",
+        "ts"
+      ],
+      "tests.7": [
+        "go",
+        "ts"
+      ],
+      "tests.9": [
+        "go",
+        "ts"
+      ]
+    },
+    "not_liveness": {
+      "analysis.1": [
+        "go",
+        "ts"
+      ],
+      "analysis.2": [
+        "ts"
+      ],
+      "analysis.3": [
+        "go",
+        "ts"
+      ],
+      "bindings.1": [
+        "go",
+        "ts"
+      ],
+      "bindings.10": [
+        "go",
+        "ts"
+      ],
+      "bindings.18": [
+        "go",
+        "ts"
+      ],
+      "bindings.19": [
+        "go",
+        "ts"
+      ],
+      "bindings.2": [
+        "go",
+        "ts"
+      ],
+      "bindings.20": [
+        "go",
+        "ts"
+      ],
+      "bindings.3": [
+        "go",
+        "ts"
+      ],
+      "bindings.4": [
+        "go",
+        "ts"
+      ],
+      "bindings.5": [
+        "go",
+        "ts"
+      ],
+      "bindings.6": [
+        "go",
+        "ts"
+      ],
+      "bindings.7": [
+        "go",
+        "ts"
+      ],
+      "bindings.8": [
+        "go",
+        "ts"
+      ],
+      "bindings.9": [
+        "go",
+        "ts"
+      ],
+      "confidence.1": [
+        "go",
+        "ts"
+      ],
+      "confidence.10": [
+        "go"
+      ],
+      "confidence.11": [
+        "go"
+      ],
+      "confidence.12": [
+        "go"
+      ],
+      "confidence.13": [
+        "ts"
+      ],
+      "confidence.14": [
+        "go"
+      ],
+      "confidence.15": [
+        "go",
+        "ts"
+      ],
+      "confidence.2": [
+        "go",
+        "ts"
+      ],
+      "confidence.20": [
+        "ts"
+      ],
+      "confidence.21": [
+        "go"
+      ],
+      "confidence.22": [
+        "go",
+        "ts"
+      ],
+      "confidence.23": [
+        "go",
+        "ts"
+      ],
+      "confidence.24": [
+        "go",
+        "ts"
+      ],
+      "confidence.25": [
+        "ts"
+      ],
+      "confidence.26": [
+        "ts"
+      ],
+      "confidence.27": [
+        "ts"
+      ],
+      "confidence.28": [
+        "go",
+        "ts"
+      ],
+      "confidence.29": [
+        "go",
+        "ts"
+      ],
+      "confidence.3": [
+        "go",
+        "ts"
+      ],
+      "confidence.30": [
+        "go",
+        "ts"
+      ],
+      "confidence.31": [
+        "go",
+        "ts"
+      ],
+      "confidence.32": [
+        "go",
+        "ts"
+      ],
+      "confidence.33": [
+        "go",
+        "ts"
+      ],
+      "confidence.34": [
+        "go",
+        "ts"
+      ],
+      "confidence.35": [
+        "ts"
+      ],
+      "confidence.4": [
+        "go",
+        "ts"
+      ],
+      "confidence.5": [
+        "go",
+        "ts"
+      ],
+      "confidence.6": [
+        "go",
+        "ts"
+      ],
+      "confidence.7": [
+        "go",
+        "ts"
+      ],
+      "confidence.8": [
+        "go"
+      ],
+      "confidence.9": [
+        "go"
+      ],
+      "conventions.1": [
+        "ts"
+      ],
+      "fixability.1": [
+        "go",
+        "ts"
+      ],
+      "fixability.2": [
+        "go",
+        "ts"
+      ],
+      "fixability.3": [
+        "go"
+      ],
+      "fixability.4": [
+        "ts"
+      ],
+      "fixability.5": [
+        "go",
+        "ts"
+      ],
+      "fixability.6": [
+        "go",
+        "ts"
+      ],
+      "fixability.7": [
+        "go",
+        "ts"
+      ],
+      "matrix.1": [
+        "go"
+      ],
+      "matrix.2": [
+        "go"
+      ],
+      "matrix.3": [
+        "go"
+      ],
+      "notes.1": [
+        "go",
+        "ts"
+      ],
+      "notes.2": [
+        "go"
+      ],
+      "notes.3": [
+        "go"
+      ],
+      "notes.4": [
+        "ts"
+      ],
+      "notes.5": [
+        "ts"
+      ],
+      "notes.6": [
+        "ts"
+      ],
+      "notes.7": [
+        "ts"
+      ],
+      "notes.8": [
+        "go"
+      ],
+      "notes.9": [
+        "go"
+      ],
+      "program.1": [
+        "go",
+        "ts"
+      ],
+      "program.10": [
+        "go"
+      ],
+      "program.11": [
+        "ts"
+      ],
+      "program.12": [
+        "ts"
+      ],
+      "program.13": [
+        "ts"
+      ],
+      "program.14": [
+        "ts"
+      ],
+      "program.15": [
+        "ts"
+      ],
+      "program.16": [
+        "ts"
+      ],
+      "program.18": [
+        "ts"
+      ],
+      "program.19": [
+        "ts"
+      ],
+      "program.2": [
+        "go",
+        "ts"
+      ],
+      "program.21": [
+        "ts"
+      ],
+      "program.26": [
+        "ts"
+      ],
+      "program.27": [
+        "ts"
+      ],
+      "program.28": [
+        "ts"
+      ],
+      "program.29": [
+        "ts"
+      ],
+      "program.3": [
+        "ts"
+      ],
+      "program.30": [
+        "go",
+        "ts"
+      ],
+      "program.31": [
+        "go",
+        "ts"
+      ],
+      "program.32": [
+        "go"
+      ],
+      "program.34": [
+        "ts"
+      ],
+      "program.35": [
+        "ts"
+      ],
+      "program.36": [
+        "ts"
+      ],
+      "program.37": [
+        "ts"
+      ],
+      "program.39": [
+        "ts"
+      ],
+      "program.4": [
+        "go"
+      ],
+      "program.5": [
+        "go"
+      ],
+      "program.6": [
+        "go"
+      ],
+      "program.9": [
+        "go"
+      ],
+      "references-go.17": [
+        "go"
+      ],
+      "references-ts.34": [
+        "ts"
+      ],
+      "references-ts.36": [
+        "ts"
+      ],
+      "schemas.1": [
+        "proto"
+      ],
+      "schemas.10": [
+        "proto"
+      ],
+      "schemas.11": [
+        "proto"
+      ],
+      "schemas.12": [
+        "proto"
+      ],
+      "schemas.13": [
+        "proto"
+      ],
+      "schemas.14": [
+        "proto"
+      ],
+      "schemas.15": [
+        "proto"
+      ],
+      "schemas.16": [
+        "proto"
+      ],
+      "schemas.17": [
+        "proto"
+      ],
+      "schemas.18": [
+        "proto"
+      ],
+      "schemas.20": [
+        "proto"
+      ],
+      "schemas.21": [
+        "proto"
+      ],
+      "schemas.22": [
+        "proto"
+      ],
+      "schemas.23": [
+        "proto"
+      ],
+      "schemas.3": [
+        "proto"
+      ],
+      "schemas.4": [
+        "proto"
+      ],
+      "schemas.9": [
+        "proto"
+      ],
+      "setup-failures.1": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.10": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.11": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.12": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.13": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.14": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.15": [
+        "go"
+      ],
+      "setup-failures.2": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.3": [
+        "go"
+      ],
+      "setup-failures.4": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.5": [
+        "ts"
+      ],
+      "setup-failures.6": [
+        "ts"
+      ],
+      "setup-failures.7": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.8": [
+        "go",
+        "ts"
+      ],
+      "setup-failures.9": [
+        "go",
+        "ts"
+      ],
+      "tests.1": [
+        "go",
+        "ts"
+      ],
+      "tests.2": [
+        "go",
+        "ts"
+      ],
+      "tests.8": [
+        "go",
+        "ts"
+      ]
+    },
+    "uncited": {
+      "analysis.1": {
+        "class": "defines-a-term"
+      },
+      "analysis.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-analysis"
+      },
+      "analysis.3": {
+        "class": "runner-cannot-render",
+        "limit": "The runner copies a rendering it can read, and a file the runner can read stays readable to the analyzer: a mode of 0 leaves a file readable to root, the user the corpus jobs run as, and Windows has no such mode, so no rendering can hold a file the analyzer cannot open.",
+        "tests": [
+          "deadset-go internal/load/walk_unix_test.go TestDiscoverSortsEveryEntryKindBeforeOpeningIt",
+          "deadset-ts src/load/unreadable-source.test.ts"
+        ]
+      },
+      "bindings.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.15": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.17": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.18": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.19": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "bindings.20": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-bindings"
+      },
+      "confidence.1": {
+        "class": "defines-a-term"
+      },
+      "confidence.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.7": {
+        "class": "defines-a-term"
+      },
+      "confidence.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.15": {
+        "class": "defines-a-term"
+      },
+      "confidence.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.17": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.18": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.19": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.20": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.21": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.22": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.23": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.24": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.25": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.26": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.27": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.28": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.29": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.30": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.31": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.32": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.33": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.34": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "confidence.35": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-confidence"
+      },
+      "conventions.1": {
+        "class": "defines-a-term"
+      },
+      "conventions.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "conventions.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-conventions"
+      },
+      "fixability.1": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "fixability.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "fixability.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "fixability.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "fixability.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "fixability.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "fixability.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-fixability"
+      },
+      "matrix.1": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-matrix"
+      },
+      "matrix.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-matrix"
+      },
+      "matrix.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-matrix"
+      },
+      "matrix.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-matrix"
+      },
+      "matrix.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-matrix"
+      },
+      "matrix.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-matrix"
+      },
+      "notes.1": {
+        "class": "defines-a-term"
+      },
+      "notes.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "notes.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-notes"
+      },
+      "program.1": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.2": {
+        "class": "defines-a-term"
+      },
+      "program.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.15": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.17": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.18": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.19": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.20": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.21": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.22": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.23": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.24": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.25": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.26": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.27": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.28": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.29": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.30": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.31": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.32": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.33": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.34": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.35": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.36": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.37": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.38": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "program.39": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-program"
+      },
+      "references-go.1": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.15": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-go.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-go"
+      },
+      "references-ts.1": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.15": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.17": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.18": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.19": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.20": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.21": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.22": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.23": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.24": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.25": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.26": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.27": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.28": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.29": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.30": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.31": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.32": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.33": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.35": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.41": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.42": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "references-ts.44": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-references-ts"
+      },
+      "roots.1": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.15": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.17": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.18": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.19": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.20": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.21": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.22": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.23": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.24": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.25": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.26": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.27": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.28": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.29": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-roots"
+      },
+      "roots.31": {
+        "class": "runner-cannot-render",
+        "limit": "A Go file that imports \"C\" makes linkname-cgo-asm-plugin retain every declaration of its package, so no fixture can show the export root alone, and the runner builds no cgo toolchain.",
+        "tests": [
+          "deadset-go internal/liveness/roots_test.go TestRootsReachesTheCgoExportTheOpaqueCheckRead"
+        ]
+      },
+      "schemas.2": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.14": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.15": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.16": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.19": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.23": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "schemas.24": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-schemas"
+      },
+      "setup-failures.1": {
+        "class": "defines-a-term"
+      },
+      "setup-failures.2": {
+        "class": "refusal-only",
+        "vector": "two-missing-modules-print-one-class-line"
+      },
+      "setup-failures.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.4": {
+        "class": "refusal-only",
+        "vector": "javascript-consumer-whose-dependencies-are-not-installed"
+      },
+      "setup-failures.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.7": {
+        "class": "refusal-only",
+        "vector": "configured-language-whose-analyzer-finds-no-program-ends-the-run"
+      },
+      "setup-failures.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.9": {
+        "class": "refusal-only",
+        "vector": "unreadable-ignore-document"
+      },
+      "setup-failures.10": {
+        "class": "defines-a-term"
+      },
+      "setup-failures.11": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.12": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.13": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-setup-failures"
+      },
+      "setup-failures.14": {
+        "class": "refusal-only",
+        "vector": "derived-compiler-configuration-the-compiler-cannot-read"
+      },
+      "setup-failures.15": {
+        "class": "refusal-only",
+        "vector": "go-module-file-the-toolchain-cannot-read"
+      },
+      "tests.1": {
+        "class": "defines-a-term"
+      },
+      "tests.2": {
+        "class": "defines-a-term"
+      },
+      "tests.3": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.4": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.5": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.6": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.7": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.8": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.9": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      },
+      "tests.10": {
+        "class": "witness-owed",
+        "ledger": "x2-rule-witness-tests"
+      }
+    }
   }
 }

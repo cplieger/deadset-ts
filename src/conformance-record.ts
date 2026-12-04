@@ -3,8 +3,8 @@
 export const RECORD = {
   conformance: {
     corpusVersion: "7.0.0",
-    result: "pass",
-    digest: "sha256:23392c9bbc50ce916c93ecda00d14281b3266ebb16c3e75a7d3a3afc7fc668f2",
+    result: "fail",
+    digest: "sha256:9d87598cb3b51e7d76e076fc12a4185f605e95cc567e911a95664bde674cd957",
   },
   gaps: [],
 } as const;

@@ -29,7 +29,6 @@ interface GapsDocument {
 interface Row {
   readonly symbol: string;
   readonly report: string;
-  readonly retained_by?: readonly string[];
 }
 
 function committed(name: string): string {
@@ -71,22 +70,23 @@ describe("the conformance record", () => {
     expect(document.corpus_version).toBe(corpus.corpus_version);
   });
 
-  it("declares every gap against a fixture whose expectations exercise its capability", () => {
-    const covering = gapsDocument().gaps.map((gap) => {
+  it("declares every gap against one code row of its fixture, that row's code and a rule the fixture cites", () => {
+    const uncovered = gapsDocument().gaps.flatMap((gap) => {
       const file = JSON.parse(
         readFileSync(fixture("corpus", gap.fixture, "expect.json"), "utf8"),
       ) as {
+        readonly rules?: readonly string[];
         readonly expect: readonly Row[];
       };
       const rows = file.expect.filter(
-        (row) =>
-          (gap.symbol === undefined || gap.symbol === row.symbol) &&
-          (row.report === "none" ? (row.retained_by ?? []) : [row.report]).includes(gap.capability),
+        (row) => row.symbol === gap.symbol && row.report === gap.capability,
       );
-      return `${gap.fixture} ${gap.capability}: ${String(rows.length)}`;
+      return rows.length === 1 && (file.rules ?? []).includes(gap.rule)
+        ? []
+        : [`${gap.fixture} ${gap.symbol} ${gap.capability} ${gap.rule}`];
     });
 
-    expect(covering.filter((line) => line.endsWith(": 0"))).toEqual([]);
+    expect(uncovered).toEqual([]);
   });
 
   it(

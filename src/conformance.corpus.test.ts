@@ -5,6 +5,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { format, resolveConfig } from "prettier";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { writeConformanceCounts } from "../__test-helpers__/conformance-counts.ts";
 import { corpusLock, ROOT } from "../__test-helpers__/fixtures.ts";
 import type { DeclaredGap } from "./conformance.ts";
 
@@ -16,7 +17,10 @@ const GAPS_FILE = "conformance.json";
 const RESULTS_FILE = "conformance-results.json";
 const RECORD_FILE = "src/conformance-record.ts";
 
-/** The gate that rewrites the results document and the record, and the command a failure names. */
+/**
+ * The gate that rewrites the results document, the record and the README's counts, and the
+ * command a failure names.
+ */
 const UPDATE = process.env["UPDATE_GOLDEN"] === "1";
 const REGENERATE = "UPDATE_GOLDEN=1 npx vitest --run src/conformance.corpus.test.ts";
 
@@ -43,7 +47,13 @@ function runner(): readonly string[] {
 interface Results {
   readonly corpus_version: string;
   readonly result: string;
-  readonly totals: { readonly fixtures: number };
+  readonly totals: {
+    readonly fixtures: number;
+    readonly pass: number;
+    readonly gap: number;
+    readonly fail: number;
+    readonly held: number;
+  };
   readonly fixtures: readonly {
     readonly fixture: string;
     readonly result: string;
@@ -88,20 +98,18 @@ function recordSource(results: string, document: Results): string {
 
 /** Every failed expectation, failed fixture and finding no row names, one line each. */
 function failures(results: Results): string[] {
-  return results.fixtures
-    .filter((row) => row.result !== "pending")
-    .flatMap((row) => [
-      ...(row.result === "fail" && row.message !== undefined
-        ? [`${row.fixture}: ${row.message}`]
-        : []),
-      ...row.expectations
-        .filter((one) => one.result === "fail")
-        .map((one) => `${row.fixture} ${one.symbol}: ${one.message ?? ""}`),
-      ...row.unexpected.map(
-        (one) =>
-          `${row.fixture}: ${one.report} at ${one.file}:${String(one.line)}, which no expectation names`,
-      ),
-    ]);
+  return results.fixtures.flatMap((row) => [
+    ...(row.result === "fail" && row.message !== undefined
+      ? [`${row.fixture}: ${row.message}`]
+      : []),
+    ...row.expectations
+      .filter((one) => one.result === "fail")
+      .map((one) => `${row.fixture} ${one.symbol}: ${one.message ?? ""}`),
+    ...row.unexpected.map(
+      (one) =>
+        `${row.fixture}: ${one.report} at ${one.file}:${String(one.line)}, which no expectation names`,
+    ),
+  ]);
 }
 
 describe("the conformance corpus, answered through the analyzer's command line", () => {
@@ -143,6 +151,7 @@ describe("the conformance corpus, answered through the analyzer's command line",
     if (UPDATE) {
       writeFileSync(join(ROOT, RESULTS_FILE), documents.results);
       writeFileSync(join(ROOT, RECORD_FILE), documents.record);
+      writeConformanceCounts(results);
     }
   }, CORPUS_TIMEOUT);
 
@@ -150,7 +159,7 @@ describe("the conformance corpus, answered through the analyzer's command line",
     rmSync(scratch, { recursive: true, force: true });
   });
 
-  it("fails no expectation and no fixture outside the pending ones, so the corpus passes", () => {
+  it("fails no expectation and no fixture, so the corpus passes", () => {
     expect(failures(results)).toEqual([]);
     expect(results.result).toBe("pass");
   });
@@ -186,7 +195,7 @@ describe("the conformance corpus, answered through the analyzer's command line",
 
 describe("the command-line vectors naming this analyzer", () => {
   it(
-    "fail in none, a pending case reporting what it awaits",
+    "fail in none",
     () => {
       const [command = "", ...args] = runner();
       const out = execFileSync(
