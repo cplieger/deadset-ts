@@ -350,6 +350,9 @@ function answer(name: string): Answered {
   const config = configOf(
     JSON.stringify({
       target: { kind: expected.target_kind },
+      ...((expected.closed_world ?? []).includes("consumers")
+        ? { consumers: { complete: true } }
+        : {}),
       ...((expected.closed_world ?? []).includes("roots") ? { ts: { roots_complete: true } } : {}),
     }),
   );

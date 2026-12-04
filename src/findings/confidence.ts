@@ -4,10 +4,11 @@
  * reachability class is capped by its kind's ceiling, then by the roots ceiling, then, for
  * a test of dead code, by the classes of what it tests; code only tests use lowers the
  * finding to `possible` on its own; and every finding of a dead component is then capped
- * by the lowest confidence among the component's root findings.
+ * by the lowest confidence among the component's root findings. Last, an unused-export
+ * finding about a library's published API is capped at the published-API ceiling on its own.
  */
 
-import type { Confidence } from "../contract/contract.generated.ts";
+import { CODE, type Confidence } from "../contract/contract.generated.ts";
 import type { CompletedFinding } from "../finding.ts";
 import type { EmitterInput } from "./emitter.ts";
 import { capped } from "./subjects.ts";
@@ -101,4 +102,39 @@ export function coherent(
       ...(own === undefined ? {} : { componentConfidence: capped(own, cap) }),
     };
   });
+}
+
+/**
+ * The published-API ceiling of grammar/analysis/confidence.md (confidence.36) for one run:
+ * where the configuration declares the consumer set complete and the scope declares at least
+ * one consumer, `certain` when every distinct declared consumer loaded, `probable` when exactly
+ * one did not and `possible` otherwise; `possible` for an open or empty set, which a consumer
+ * the scope does not declare may extend. A declared consumer the run does not record as loaded
+ * counts as one that did not load.
+ */
+export function publishedCeiling(input: EmitterInput): Confidence {
+  const { declared, loaded } = input.boundary.consumers;
+  const distinct = new Set(declared);
+  if (!input.config.consumers.complete || distinct.size === 0) {
+    return "possible";
+  }
+  const failed = [...distinct].filter((id) => !loaded.includes(id)).length;
+  return failed === 0 ? "certain" : failed === 1 ? "probable" : "possible";
+}
+
+/**
+ * The findings with each unused-export finding about the published API, as `published` marks
+ * them in order, capped at the run's published-API ceiling. The cap is the finding's own: its
+ * reachability class, its component confidence and every other finding keep what they had.
+ */
+export function cappedPublished(
+  findings: readonly CompletedFinding[],
+  published: readonly boolean[],
+  ceiling: Confidence,
+): readonly CompletedFinding[] {
+  return findings.map((finding, at) =>
+    published[at] === true && finding.code === CODE.unusedExported
+      ? { ...finding, confidence: capped(finding.confidence, ceiling) }
+      : finding,
+  );
 }

@@ -4,7 +4,7 @@ import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import type { Finding } from "../finding.ts";
 import type { InventorySymbol } from "../inventory.ts";
-import type { KindRow, Confidence } from "../contract/contract.generated.ts";
+import { CODE, type KindRow, type Confidence } from "../contract/contract.generated.ts";
 import { KINDS } from "../kinds.ts";
 import { resolve } from "../resolve.ts";
 import type { Boundary } from "./boundary.ts";
@@ -101,7 +101,8 @@ describe("the confidence of a finding", () => {
    * Property dead-code-suite/P12: for any declaration, target kind, consumer availability,
    * issue kind and ceiling, a finding's reachability class is the one derived from the
    * declaration's visibility, the target kind and the consumers, and its confidence is
-   * that class capped by the kind's ceiling: the weaker of the two. No
+   * that class capped by the kind's ceiling: the weaker of the two, and for an unused-export
+   * finding about the published API, by the published-API ceiling of an open set. No
    * shipped kind declares a ceiling below `certain`, so the ceiling is drawn into the
    * vocabulary the completion reads.
    */
@@ -121,8 +122,16 @@ describe("the confidence of a finding", () => {
         const [finding] = completed(input, [findingAbout(symbol, code)], vocabulary);
         const derived = expectedClass(kind, symbol.name, consumers);
 
+        const kindCapped = RANK[ceiling] < RANK[derived] ? ceiling : derived;
+        // The run declares no consumer set complete, so the published-API ceiling caps an
+        // unused-export finding about the published API at possible on its own.
+        const ceilinged =
+          code === CODE.unusedExported && kind === "library" && PUBLISHED.has(symbol.name)
+            ? "possible"
+            : kindCapped;
+
         expect(finding?.reachabilityClass).toBe(derived);
-        expect(finding?.confidence).toBe(RANK[ceiling] < RANK[derived] ? ceiling : derived);
+        expect(finding?.confidence).toBe(ceilinged);
       }),
     );
   });

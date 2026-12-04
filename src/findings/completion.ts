@@ -11,7 +11,13 @@ import { KINDS } from "../kinds.ts";
 import { positionKey } from "../position.ts";
 import { declarationKey } from "../ref.ts";
 import { isPartSubject, isRowSubject } from "../suppression/records.ts";
-import { claimed, coherent, rootsCeiling } from "./confidence.ts";
+import {
+  cappedPublished,
+  claimed,
+  coherent,
+  publishedCeiling,
+  rootsCeiling,
+} from "./confidence.ts";
 import { severityOf } from "./dials.ts";
 import { namesSubject } from "./draft.ts";
 import type { EmitterInput } from "./emitter.ts";
@@ -52,6 +58,8 @@ export function completed(
   );
   const testUsed = s.testUsed();
   const placement = placementOf(swept, findings, input.config.reporters.cascade);
+  // Per finding in order, whether its subject is a declaration of the published API.
+  const published: boolean[] = [];
 
   const done = findings.map((finding): CompletedFinding => {
     const row = kinds.get(finding.code);
@@ -79,6 +87,7 @@ export function completed(
     const part = isPartSubject(finding.symbol.kind);
     const symbol = union.symbols[at];
     const judged = !part && union.subject[at] === true ? symbol : undefined;
+    published.push(judged !== undefined && s.published.has(judged.id));
     const candidate =
       judged === undefined || LIVE_SUBJECT.has(finding.code) ? undefined : s.candidate(judged.id);
     const fallsWith = finding.fallsWith?.[0];
@@ -177,5 +186,5 @@ export function completed(
           : { ...finding.details, removesLastUseOf: lastUses },
     };
   });
-  return coherent(done, placement.dead);
+  return cappedPublished(coherent(done, placement.dead), published, publishedCeiling(input));
 }

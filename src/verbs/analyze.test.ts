@@ -1962,3 +1962,127 @@ describe("a key holding a character of the unsafe set", () => {
     LOAD_TIMEOUT,
   );
 });
+
+describe("a suppression an earlier analyzer wrote for an open consumer set's unused export", () => {
+  const BASELINE = {
+    baseline: [
+      {
+        code: "DS1001",
+        symbol: "ts://@example/target/lib.ts#deadExport",
+        path: "lib.ts",
+        reason: "recorded by deadset-ts 8.0.0-dev.32",
+      },
+    ],
+  };
+  const IGNORE = {
+    ignore: [
+      {
+        code: "DS1001",
+        symbol: "ts://@example/target/lib.ts#deadExport",
+        path: "lib.ts",
+        reason: "kept for an outside caller",
+      },
+    ],
+  };
+
+  /** A library whose one declared consumer uses one of its two exports, under an open set. */
+  function openSet(
+    minimum: string | undefined,
+    documents: Readonly<Record<string, unknown>>,
+  ): string {
+    const manifest = (name: string, more: Readonly<Record<string, unknown>> = {}): string =>
+      `${JSON.stringify({ name, version: "0.0.0", private: true, type: "module", ...more })}\n`;
+    const files: Record<string, string> = {
+      "target/package.json": manifest("@example/target", { main: "./lib.ts" }),
+      "target/tsconfig.json": TSCONFIG,
+      "target/lib.ts":
+        'export function deadExport(): string {\n  return "dead";\n}\n\nexport function usedByConsumer(): string {\n  return "used";\n}\n',
+      "target/deadset.json": `${JSON.stringify({
+        target: { kind: "library" },
+        ...(minimum === undefined ? {} : { analysis: { min_confidence: minimum } }),
+      })}\n`,
+      "consumer/package.json": manifest("@example/consumer"),
+      "consumer/tsconfig.json": TSCONFIG,
+      "consumer/main.ts":
+        'import { usedByConsumer } from "../target/lib.js";\n\nif (usedByConsumer() === "") {\n  throw new Error("empty");\n}\n',
+      "scope.json": `${JSON.stringify({
+        target: { id: "@example/target", role: "target", path: "target" },
+        consumers: [{ id: "@example/consumer", role: "consumer", path: "consumer" }],
+      })}\n`,
+    };
+    for (const [name, document] of Object.entries(documents)) {
+      files[`target/${name}`] = `${JSON.stringify(document)}\n`;
+    }
+    return project(files);
+  }
+
+  const scoped = (tree: string, args: readonly string[] = []): Analyzed =>
+    analyze(
+      join(tree, "target"),
+      [
+        `--scope=${join(tree, "scope.json")}`,
+        `--config=${join(tree, "target", "deadset.json")}`,
+        ...args,
+      ],
+      tree,
+    );
+
+  for (const [label, documents] of [
+    ["none", {}],
+    ["a baseline", { "deadset-baseline.json": BASELINE }],
+    ["an ignore entry", { "deadset-ignore.json": IGNORE }],
+  ] as const) {
+    for (const minimum of ["possible", undefined] as const) {
+      const suppressed = label !== "none";
+      it(
+        `still matches under the published-API ceiling with ${label} at ${minimum ?? "the default"}`,
+        () => {
+          const got = scoped(openSet(minimum, documents));
+          const reported = minimum === "possible" && !suppressed;
+
+          expect(got.code).toBe(reported ? 1 : 0);
+          expect(totalsOf(got)).toMatchObject({
+            stale_suppressions: 0,
+            suppressions_in_effect: minimum === "possible" && suppressed ? 1 : 0,
+          });
+          expect(reportOf(got)["totals"]).toMatchObject({
+            withheld: { possible: minimum === undefined && !suppressed ? 1 : 0 },
+          });
+          expect(
+            findingsOf(got).map((one) => [
+              one["code"],
+              one["confidence"],
+              one["reachability_class"],
+              one["severity"],
+            ]),
+          ).toEqual(reported ? [["DS1001", "possible", "certain", "deny"]] : []);
+        },
+        LOAD_TIMEOUT,
+      );
+    }
+  }
+
+  it(
+    "keeps the row when the baseline is rewritten at possible, and reads it back with nothing stale",
+    () => {
+      const tree = openSet("possible", { "deadset-baseline.json": BASELINE });
+      const baseline = join(tree, "target", "deadset-baseline.json");
+
+      // The writing run's report is the fixpoint's first round, which reads no baseline, so
+      // it reports the finding the rewritten row then holds.
+      expect(scoped(tree, [`--baseline-write=${baseline}`]).code).toBe(1);
+      const rows = (
+        JSON.parse(readFileSync(baseline, "utf8")) as {
+          baseline: { code: string; symbol: string }[];
+        }
+      ).baseline;
+      expect(rows.map((row) => `${row.code} ${row.symbol}`)).toEqual([
+        "DS1001 ts://@example/target/lib.ts#deadExport",
+      ]);
+      const second = scoped(tree);
+      expect(second.code).toBe(0);
+      expect(totalsOf(second)).toMatchObject({ stale_suppressions: 0, suppressions_in_effect: 1 });
+    },
+    LOAD_TIMEOUT,
+  );
+});
