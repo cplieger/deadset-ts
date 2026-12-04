@@ -1,11 +1,12 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { openFiltered } from "../../__test-helpers__/isolated.ts";
 import { nodeHost } from "../../bin/node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
-import { resolve } from "../resolve.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
+import { resolve } from "../resolve.ts";
 
 const LOAD_TIMEOUT = 60_000;
 
@@ -58,12 +59,17 @@ function nameOf(run: RunSweep, id: string): string {
   return run.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
-/** Each record that held a declaration back: its name, site, class and detail. */
+/**
+ * Each record a detector's walk made: its name, site, class and detail. The open retention
+ * of a program that serializes has its own tests.
+ */
 function retained(run: RunSweep): string[] {
-  return run.sweep.retained.map(
-    (held) =>
-      `${nameOf(run, held.id)} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.class}: ${held.detail}`,
-  );
+  return run.sweep.retained
+    .filter((held) => !held.detail.startsWith("open: "))
+    .map(
+      (held) =>
+        `${nameOf(run, held.id)} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.class}: ${held.detail}`,
+    );
 }
 
 /** Each member the sweep reports dead. */
@@ -74,7 +80,9 @@ function deadMembers(run: RunSweep): string[] {
 }
 
 /** The decorator class holds every decorated member back, so a container's own reach shows only without it. */
-const NO_DECORATOR = { exemptions: { disabled: ["decorator"] } };
+// Isolates the container class from the decorator and from the serializer class, which the
+// registration call, an outside callee, opens.
+const NO_DECORATOR = { exemptions: { disabled: ["decorator", "serialization-contract"] } };
 
 const main = (...lines: readonly string[]): Record<string, string> => ({
   "main.ts": `${lines.join("\n")}\n`,
@@ -448,4 +456,18 @@ describe("a class installed as a global the platform's code constructs", () => {
     },
     LOAD_TIMEOUT,
   );
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over an interface method nothing calls beside its implementation's member", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          'interface Shape { area(): number; label: string }\nclass Sq implements Shape { label = "sq"; side = 2; area(): number { return this.side; } }\nconst s: Shape = new Sq();\nconsole.log(s.label);\n',
+      }),
+    ).toEqual({ removed: ["DS1003 Sq.side"], added: [] });
+  }, 60_000);
 });

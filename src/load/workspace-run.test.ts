@@ -6,7 +6,6 @@ import { componentFilesOf } from "../../__test-helpers__/sweep.ts";
 import { nodeHost } from "../../bin/node-host.ts";
 import { runAnalysis, type RunAnalysis } from "../analysis.ts";
 import type { Host } from "../host.ts";
-import { resolve } from "../resolve.ts";
 import { run } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine } from "../session.ts";
@@ -14,6 +13,7 @@ import { writtenPath } from "./workspace-programs.ts";
 import { baseUrlPaths } from "./plan.ts";
 import { layoutOf, workspaceRun } from "./workspace-run.ts";
 import { findWorkspace } from "./workspace.ts";
+import { openFiltered, resolveIsolated } from "../../__test-helpers__/isolated.ts";
 
 /**
  * Workspaces written to a fresh directory per case, because a package manager's links
@@ -85,7 +85,7 @@ function analyze(
   repository: Record<string, unknown> = {},
   engine: Engine = componentEngine(),
 ): RunAnalysis {
-  const { config, provenance } = resolve({
+  const { config, provenance } = resolveIsolated({
     repository: {
       text: JSON.stringify({ target: { kind: "application" }, ...repository }),
       label: "deadset.json",
@@ -1099,4 +1099,19 @@ describe("the path a configuration written for a snapshot takes", () => {
       join(root, "conf.json.d/tsconfig.deadset-ts-1.json"),
     ]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a member of a class another file of the project declares", () => {
+    expect(
+      openFiltered({
+        "main.ts": 'import { Made } from "./made.js";\nconsole.log(new Made().used);\n',
+        "made.ts":
+          "export class Made { used = 1; spare = 2; }\nexport function unused(): number { return 1; }\n",
+      }),
+    ).toEqual({ removed: ["DS1003 Made.spare"], added: [] });
+  }, 60_000);
 });

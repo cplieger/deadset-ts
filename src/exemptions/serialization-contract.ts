@@ -102,7 +102,7 @@ import {
   spelledEntry,
 } from "../roots/configured-declarations.ts";
 import type { DetectorInput, Evidence } from "./lifecycle.ts";
-import { heldName, type Inventory } from "../inventory.ts";
+import { heldName, nodeKey, type Inventory } from "../inventory.ts";
 import { renderPosition, type Position } from "../position.ts";
 import { keyName } from "../property-keys.ts";
 import { must, Unanswerable } from "../query.ts";
@@ -2482,12 +2482,73 @@ function callBindings<Brand>(
 }
 
 /**
- * The serialization-contract detector: each data member and `toJSON` of each class,
- * interface and object type a value that reaches a destination carries, and `toString`
- * as well where the destination is outside the analysis, recorded at the argument with
- * the callee named.
+ * The serialization-contract detector's precise walk: each data member and `toJSON` of
+ * each class, interface and object type a value that reaches a destination carries, and
+ * `toString` as well where the destination is outside the analysis, recorded at the
+ * argument with the callee named. The open retention beside it, {@link openRetention},
+ * asks the checker nothing, so it holds whether or not this walk finishes.
  */
 export function serializationContract<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
+  return walked(input);
+}
+
+/** The detail of every open retention record. */
+const OPEN_DETAIL = "open: a value's static type does not bound the members it carries";
+
+/**
+ * The open retention (references-ts.41): every data member of every class, interface and
+ * object type of the project, a class's properties, accessors and parameter properties and
+ * an interface's or a type literal's property signatures and accessors, because a value's
+ * static type does not bound the members its runtime object carries to an operation that
+ * reads them by name. A `#private` member, which no such operation reaches, is no member
+ * of it. Each record is written at its member and holds nothing live: the findings stage
+ * withholds the member's own finding as an `allow` severity would.
+ */
+export function openRetention(project: ProjectView<unknown>, held: Inventory): readonly Evidence[] {
+  const data = new Set(
+    held.symbols
+      .filter(
+        (symbol) =>
+          (symbol.kind === "class-member" || symbol.kind === "type-member") &&
+          symbol.visibility !== "private-name",
+      )
+      .map((symbol) => symbol.id),
+  );
+  // A class's getter or setter is code a read or a store runs, which the write-only kind
+  // never names, so the record says which members are such accessors. An interface's or a
+  // type literal's accessor signature is a type member the write-only kind does report.
+  const classMembers = new Set(
+    held.symbols.filter((symbol) => symbol.kind === "class-member").map((symbol) => symbol.id),
+  );
+  const accessors = new Set<string>();
+  for (const file of project.ownSourceFiles()) {
+    const visit = (node: Node): void => {
+      const id = held.declarations.get(nodeKey(file, node));
+      if (id !== undefined && isMethodSignatureDeclaration(node)) {
+        data.delete(id);
+      } else if (
+        id !== undefined &&
+        classMembers.has(id) &&
+        (isGetAccessorDeclaration(node) || isSetAccessorDeclaration(node))
+      ) {
+        accessors.add(id);
+      }
+      node.forEachChild(visit);
+    };
+    file.forEachChild(visit);
+  }
+  return held.symbols
+    .filter((symbol) => data.has(symbol.id))
+    .map((symbol) => ({
+      id: symbol.id,
+      detail: OPEN_DETAIL,
+      site: symbol.position,
+      open: { accessor: accessors.has(symbol.id) },
+    }));
+}
+
+/** The precise walk {@link serializationContract} names. */
+function walked<Brand>(input: DetectorInput<Brand>): readonly Evidence[] {
   const { project, held, sites, targetRoot } = input;
   const chains = aliasChains(project, held);
   const stores = erasedStores(project);

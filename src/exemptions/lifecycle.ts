@@ -62,6 +62,15 @@ export interface Evidence {
   readonly whileWritten?: true;
   /** Whether a detector the checker left without an answer holds it, rather than evidence. */
   readonly unanswered?: true;
+  /**
+   * Whether the record is the open retention's (references-ts.41): it holds nothing live,
+   * settles against nothing, and the findings stage withholds its member's own finding as
+   * an `allow` severity would.
+   */
+  readonly open?: {
+    /** Whether the member is a class's getter or setter, which the write-only kind never names. */
+    readonly accessor: boolean;
+  };
 }
 
 /** What a detector reads of one project, while the project's view is open. */

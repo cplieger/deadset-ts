@@ -18,7 +18,7 @@ import { injectionContainer } from "./injection-container.ts";
 import { interfaceSatisfaction } from "./interface-satisfaction.ts";
 import { detect, type Detector, type Detectors, type Exemption } from "./lifecycle.ts";
 import { reflectiveLookup } from "./reflective-lookup.ts";
-import { serializationContract } from "./serialization-contract.ts";
+import { openRetention, serializationContract } from "./serialization-contract.ts";
 import { readTemplates, templateField } from "./template-field.ts";
 
 export const DETECTORS: Detectors = new Map<TSExemptionClass, Detector>([
@@ -61,8 +61,11 @@ export function detection(
     : readTemplates(host, targetRoot, config.analysis);
   const included = config.analysis.generated_files === "include";
   const edgeNamed = new Set(edges.map((side) => side.symbol));
-  return ({ project, held, generated }) =>
-    detect(
+  // The open retention asks the checker nothing, so it stands outside the failure scope a
+  // detector's walk has: it holds wherever its class runs, whether or not the walk finishes.
+  const open = detectors.has("serialization-contract") && !disabled.has("serialization-contract");
+  return ({ project, held, generated }) => [
+    ...detect(
       {
         project,
         held,
@@ -74,5 +77,12 @@ export function detection(
       },
       detectors,
       disabled,
-    );
+    ),
+    ...(open
+      ? openRetention(project, held).map((record) => ({
+          ...record,
+          class: "serialization-contract" as const,
+        }))
+      : []),
+  ];
 }

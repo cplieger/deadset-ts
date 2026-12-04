@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { openFiltered } from "../__test-helpers__/isolated.ts";
 import { emitterInputOf, findingsOf } from "../__test-helpers__/emitter-input.ts";
 import { fixture } from "../__test-helpers__/fixtures.ts";
 import { analyzeProject, analyzeRoot, type Analyzed } from "../__test-helpers__/projects.ts";
@@ -401,4 +402,18 @@ describe("the unused members of a destructured tree", () => {
       "DS1301 Square.kind",
     ]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a destructured member beside an unread one", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          "interface Box { taken: number; left: number }\nconst box: Box = { taken: 1, left: 2 };\nconst { taken } = box;\nconsole.log(taken);\n",
+      }),
+    ).toEqual({ removed: ["DS1301 Box.left"], added: [] });
+  }, 60_000);
 });

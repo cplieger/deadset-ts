@@ -10,6 +10,7 @@ import { resolve } from "../resolve.ts";
 import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, type Engine } from "../session.ts";
+import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "named-members");
 
@@ -17,7 +18,7 @@ const TARGET = fixture("projects", "named-members");
 function sweepFixture(): RunSweep {
   const document = join(TARGET, "deadset.json");
   const { config } = resolve({
-    repository: { text: readFileSync(document, "utf8"), label: document },
+    repository: { text: isolatedDocument(readFileSync(document, "utf8")), label: document },
   });
   const host = nodeHost();
   return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {

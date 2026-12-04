@@ -7,20 +7,26 @@ import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import type { ResolvedConfig } from "../config.ts";
 import type { CompletedFinding } from "../finding.ts";
-import { resolve } from "../resolve.ts";
 import { run, type Writer } from "../run.ts";
 import type { Mode } from "../tests/file-class.ts";
 
 /** The codes of the reads-and-writes kinds. */
 const FAMILY: ReadonlySet<string> = new Set(["DS1301", "DS1005", "DS1006"]);
 import type { EmitterInput } from "./emitter.ts";
+import {
+  type Serialization,
+  openFiltered,
+  resolveIsolated,
+} from "../../__test-helpers__/isolated.ts";
+import { resolve } from "../resolve.ts";
 
 const TARGET = fixture("projects", "reads-and-writes");
 const PRODUCTION: Mode = { production: true };
 
 /** The configuration a document resolves to. */
-function configOf(document: string): ResolvedConfig {
-  return resolve({ repository: { text: document, label: "deadset.json" } }).config;
+function configOf(document: string, by: Serialization = {}): ResolvedConfig {
+  const input = { repository: { text: document, label: "deadset.json" } };
+  return by.serialization === true ? resolve(input).config : resolveIsolated(input).config;
 }
 
 /** The run's reported findings of the reads-and-writes family, completed and dialed. */
@@ -33,9 +39,10 @@ function findingsOf(
   target: string,
   document: string,
   mode = PRODUCTION,
+  by: Serialization = {},
 ): readonly CompletedFinding[] {
-  const config = configOf(document);
-  return emitted(emitterInputOf(target, config, { mode }));
+  const config = configOf(document, by);
+  return emitted(emitterInputOf(target, config, { mode, ...by }));
 }
 
 /** The fixture's own configuration document, with `extra` merged over its top level. */
@@ -797,7 +804,10 @@ function namedIn(kind: "library" | "application", lines: readonly string[]): rea
     "src/index.ts": `${lines.join("\n")}\n`,
   });
   try {
-    return named(findingsOf(root, JSON.stringify({ target: { kind } })));
+    // Whether a widened value keeps its members is serialization-contract's to say.
+    return named(
+      findingsOf(root, JSON.stringify({ target: { kind } }), PRODUCTION, { serialization: true }),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -876,7 +886,7 @@ describe("a value whose static type widens to unknown or any", () => {
     ).toEqual([]);
   });
 
-  it("keeps a member written and never read where the program's own callback takes the value and reads nothing", () => {
+  it("holds back a member where the program calls a function value, whose body it cannot read", () => {
     expect(
       namedIn("application", [
         ...NOTE,
@@ -887,7 +897,9 @@ describe("a value whose static type widens to unknown or any", () => {
         "",
         "emit(() => undefined);",
       ]),
-    ).toEqual(["DS1301 Note.id"]);
+      // A call through a function value has no body the analysis reads, so it can read the
+      // value by name: the open retention holds the member back.
+    ).toEqual([]);
   });
 
   it("has every member read where a return through an unknown result widens it", () => {
@@ -917,7 +929,7 @@ describe("a value whose static type widens to unknown or any", () => {
     ).toEqual([]);
   });
 
-  it("keeps a member written and never read where no position widens the value", () => {
+  it("holds back a member where a decoder is called through a record of function values", () => {
     expect(
       namedIn("application", [
         ...NOTE,
@@ -930,6 +942,22 @@ describe("a value whose static type widens to unknown or any", () => {
         "const decoders: Record<string, (v: unknown) => Note> = { note: decodeNote };",
         "decoders.note?.(1);",
       ]),
-    ).toEqual(["DS1301 Note.id"]);
+      // A call through a function value has no body the analysis reads, so it can read the
+      // value by name: the open retention holds the member back.
+    ).toEqual([]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a write-only member and a write-only variable", () => {
+    expect(
+      openFiltered({
+        "main.ts":
+          'class C { w = 0; }\nconst c = new C();\nc.w = 1;\nlet only = 0;\nonly = 2;\nconsole.log("x");\n',
+      }),
+    ).toEqual({ removed: ["DS1301 C.w"], added: [] });
+  }, 60_000);
 });

@@ -11,9 +11,9 @@
       "9.0.0"
     ],
     "conformance": {
-      "corpus_version": "6.5.0",
+      "corpus_version": "7.0.0",
       "result": "pass",
-      "digest": "sha256:f904d5ae1f3899e81a5edb5a245f374b38b8c29b62f44381b3e67b18ea0aaaa8"
+      "digest": "sha256:23392c9bbc50ce916c93ecda00d14281b3266ebb16c3e75a7d3a3afc7fc668f2"
     }
   },
   "target": {
@@ -143,43 +143,6 @@
       "fixability": "deletable",
       "severity": "deny",
       "message": "method Flag.raise is referenced only from declarations that are themselves dead",
-      "details": {}
-    },
-    {
-      "code": "DS1003",
-      "kind": "unused-member",
-      "language": "ts",
-      "position": {
-        "path": "src/classes.ts",
-        "line": 60,
-        "column": 12,
-        "end_line": 60
-      },
-      "symbol": {
-        "ref": "ts://@example/interfaces/src/classes.ts#Arrowed.raise",
-        "kind": "class-member",
-        "name": "Arrowed.raise",
-        "size_lines": 1
-      },
-      "reachability_class": "certain",
-      "confidence": "probable",
-      "liveness_relation": "reachability",
-      "test_only": false,
-      "generated": false,
-      "component": {
-        "id": "deadset-ts/c-0002",
-        "root": false,
-        "symbol_count": 3,
-        "deletable_lines": 3
-      },
-      "retained_by": [],
-      "configurations": [
-        "tsconfig.json"
-      ],
-      "consumers_loaded": [],
-      "fixability": "deletable",
-      "severity": "deny",
-      "message": "class member Arrowed.raise is referenced only from declarations that are themselves dead",
       "details": {}
     },
     {
@@ -659,11 +622,11 @@
   "unanswered_questions": [],
   "conventions_applied": [],
   "totals": {
-    "findings": 14,
+    "findings": 13,
     "by_severity": {
       "allow": 0,
       "warn": 3,
-      "deny": 11
+      "deny": 10
     },
     "deletable_lines": 34,
     "suppressions_in_effect": 0,

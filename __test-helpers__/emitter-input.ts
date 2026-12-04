@@ -1,6 +1,7 @@
 import { nodeHost } from "../bin/node-host.ts";
 import { emitterInputOver, readEmitterRun, type RunSweep } from "../src/analysis.ts";
 import { DETECTORS } from "../src/exemptions/detectors.ts";
+import type { Detectors } from "../src/exemptions/lifecycle.ts";
 import type { ResolvedConfig } from "../src/config.ts";
 import type { CompletedFinding } from "../src/finding.ts";
 import type { EmitterInput } from "../src/findings/emitter.ts";
@@ -9,6 +10,7 @@ import type { SelfCheckFacts } from "../src/findings/self-check.ts";
 import { scopeForDir } from "../src/scope.ts";
 import { openEngine, type Engine } from "../src/session.ts";
 import type { Mode } from "../src/tests/file-class.ts";
+import { isolated, type Serialization } from "./isolated.ts";
 
 /** A run with nothing for the self-check family to report. */
 const NO_SELF_CHECK: SelfCheckFacts = {
@@ -22,11 +24,13 @@ const NO_SELF_CHECK: SelfCheckFacts = {
  * How one target is swept: by which client, in which mode, production by default, under
  * which marks, and beside which consumer directories, none by default.
  */
-interface SweptBy {
+interface SweptBy extends Serialization {
   readonly engine?: Engine;
   readonly mode?: Mode;
   readonly marked?: readonly string[];
   readonly consumers?: readonly string[];
+  /** The detectors the run reads with, the composition's by default. */
+  readonly detectors?: Detectors;
 }
 
 /**
@@ -45,11 +49,12 @@ export function emitterInputOf(
   };
   const mode = by.mode ?? { production: true };
   const engine = by.engine ?? openEngine({ collectTiming: false });
-  const read = readEmitterRun(engine, host, scope, config, mode, DETECTORS);
+  const swept = isolated(config, by);
+  const read = readEmitterRun(engine, host, scope, swept, mode, by.detectors ?? DETECTORS);
   return emitterInputOver(
     host,
     scope,
-    config,
+    swept,
     read,
     { marked: by.marked ?? [], mode },
     NO_SELF_CHECK,

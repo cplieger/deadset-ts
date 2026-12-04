@@ -315,6 +315,7 @@ export interface NotesEntry {
     | "schema-findings-withheld"
     | "schema-unparsed"
     | "unbound-schema"
+    | "unlisted-command"
     | "unmapped-entry"
     | "unread-command"
     | "unread-entry"
@@ -795,6 +796,10 @@ export const REPORT_SCHEMAS = {
               then: { not: { required: ["key"] } },
             },
             {
+              if: { properties: { kind: { const: "unlisted-command" } } },
+              then: { not: { required: ["key"] } },
+            },
+            {
               if: { properties: { kind: { const: "unread-entry" } } },
               then: { not: { required: ["key"] } },
             },
@@ -815,6 +820,7 @@ export const REPORT_SCHEMAS = {
                 "schema-findings-withheld",
                 "schema-unparsed",
                 "unbound-schema",
+                "unlisted-command",
                 "unmapped-entry",
                 "unread-command",
                 "unread-entry",

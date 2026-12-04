@@ -431,6 +431,11 @@ export function productionMode(config: PartialConfig): Mode {
 export interface RunSweep {
   readonly matrix: Matrix;
   readonly sweep: Sweep;
+  /**
+   * The data members the open retention holds back: the findings stage withholds a
+   * finding whose own subject is one as an `allow` severity would, its component with it.
+   */
+  readonly opened: ReadonlySet<string>;
   /** The derived configurations the run dropped. */
   readonly notBuilt: readonly NotBuilt[];
   /** Every question the checker could not answer, each once. */
@@ -452,6 +457,11 @@ interface SweptProject<Extra> {
   readonly configFile: string;
   readonly configured: Configured;
   readonly exempt: readonly Exemption[];
+  /**
+   * The open retention's records, one per data member, which hold nothing live: the
+   * findings stage withholds each member's own finding.
+   */
+  readonly opened: readonly Exemption[];
   /** The declarations of the project an unanswered question could have kept live. */
   readonly unanswered: readonly string[];
   /** The data members a generic declared outside the analysis fills, which it may read. */
@@ -496,6 +506,8 @@ interface ReadRun<Extra> {
   /** Every side of a declared cross-language edge that names a symbol of this language. */
   readonly edges: readonly EdgeSide[];
   readonly exempt: readonly Exemption[];
+  /** Every project's open retention records. */
+  readonly opened: readonly Exemption[];
   /** The declarations of the run an unanswered question could have kept live, each once. */
   readonly unansweredHeld: readonly string[];
   readonly projects: readonly SweptProject<Extra>[];
@@ -719,7 +731,7 @@ function readRun<Extra>(
   ]);
   const settled = settle(
     withOutside.map((one) => ({
-      records: one.evidence,
+      records: one.evidence.filter((record) => record.open === undefined),
       held: one.projectRead.held,
       testFiles: new Set([...one.testFiles, ...support]),
     })),
@@ -759,6 +771,7 @@ function readRun<Extra>(
       configFile: projectRead.configFile,
       configured,
       exempt,
+      opened: one.evidence.filter((record) => record.open !== undefined),
       unanswered: [
         ...projectRead.held.unanswered,
         ...projectRead.rooted.unanswered,
@@ -795,6 +808,7 @@ function readRun<Extra>(
     matrix: matrixOf(projects.map((one) => one.configured)),
     edges,
     exempt: exemptionsOf(projects.flatMap((one) => one.exempt)),
+    opened: projects.flatMap((one) => one.opened),
     unansweredHeld: [
       ...new Set([
         ...answers.flatMap((one) => one.unanswered),
@@ -866,16 +880,38 @@ function sweptOf<Extra>(
   const componentFiles = [...new Set(read.projects.flatMap((one) => one.componentFiles))].sort(
     bytewise,
   );
+  const writeOnly = writtenOnly(read, input.mode);
+  const swept = sweep(read.matrix, {
+    ...input,
+    exempt: read.exempt,
+    unanswered: read.unansweredHeld,
+    componentFiles,
+    unseenCallers: !read.declaresConsumers,
+    writeOnly,
+  });
+  // The open retention seeds nothing: the sweep is the run's own, and the findings stage
+  // withholds a retained member's finding as an `allow` severity would. It lists a member
+  // the sweep judges dead, the write-only kind would report, or another record retains.
+  const dead = new Set(swept.candidates.map((candidate) => candidate.id));
+  const kept = new Set(swept.retained.map((record) => record.id));
+  // An accessor is code, which the write-only kind never names, so only a dead one lists.
+  const listed = read.opened.filter(
+    (record) =>
+      dead.has(record.id) ||
+      kept.has(record.id) ||
+      (writeOnly.has(record.id) && record.open?.accessor !== true),
+  );
+  const byId = new Map<string, Exemption[]>();
+  for (const record of [...swept.retained, ...exemptionsOf(listed)]) {
+    byId.set(record.id, [...(byId.get(record.id) ?? []), record]);
+  }
   return {
     matrix: read.matrix,
-    sweep: sweep(read.matrix, {
-      ...input,
-      exempt: read.exempt,
-      unanswered: read.unansweredHeld,
-      componentFiles,
-      unseenCallers: !read.declaresConsumers,
-      writeOnly: writtenOnly(read, input.mode),
-    }),
+    sweep: {
+      ...swept,
+      retained: read.matrix.union.symbols.flatMap((symbol) => byId.get(symbol.id) ?? []),
+    },
+    opened: new Set(read.opened.map((record) => record.id)),
     notBuilt: read.notBuilt,
     unanswered: read.unanswered,
     skipped: read.projects.flatMap((one) => one.skipped),

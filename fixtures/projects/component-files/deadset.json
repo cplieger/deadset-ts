@@ -1,3 +1,4 @@
 {
-  "target": { "kind": "application" }
+  "target": { "kind": "application" },
+  "exemptions": { "disabled": ["serialization-contract"] }
 }

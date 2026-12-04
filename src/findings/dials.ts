@@ -12,6 +12,7 @@ import {
 } from "../contract/contract.generated.ts";
 import type { CompletedFinding } from "../finding.ts";
 import { KINDS } from "../kinds.ts";
+import { positionKey } from "../position.ts";
 import type { Dials } from "../suppression/ledger.ts";
 import { componentConfidenceOf } from "./confidence.ts";
 import type { EmitterInput } from "./emitter.ts";
@@ -38,6 +39,30 @@ function dialed(
   return finding.severity === "allow" || RANK[finding.confidence] < RANK[minConfidence];
 }
 
+/** The subject kinds the open retention holds back: data members (references-ts.41). */
+const OPENED_KINDS: ReadonlySet<string> = new Set(["class-member", "type-member"]);
+
+/**
+ * Whether a finding is about a data member the open retention holds back, matched by the
+ * declaration's kind, reference and position, never by name alone: the dials read it as
+ * a finding at `allow`, so the sweep, its components and its confidences stay the run's.
+ */
+function openedBy(input: EmitterInput): (finding: CompletedFinding) => boolean {
+  const opened = input.swept.opened;
+  if (opened.size === 0) {
+    return () => false;
+  }
+  const keys = new Set(
+    input.swept.matrix.union.symbols
+      .filter((symbol) => opened.has(symbol.id))
+      .map((symbol) => `${symbol.ref}\u0000${positionKey(symbol.position)}`),
+  );
+  return (finding) =>
+    finding.symbol.holder === undefined &&
+    OPENED_KINDS.has(finding.symbol.kind) &&
+    keys.has(`${finding.symbol.ref}\u0000${positionKey(finding.position)}`);
+}
+
 /**
  * The configuration's dials over one run's completed findings. A finding at `allow` or
  * below the minimum confidence is withheld, and so is every finding of the component of a
@@ -50,12 +75,16 @@ function dialsOf(
   findings: readonly CompletedFinding[],
 ): Dials<CompletedFinding> {
   const minConfidence = input.config.analysis.min_confidence;
+  const opened = openedBy(input);
+  const own = (finding: CompletedFinding): boolean =>
+    opened(finding) || dialed(finding, minConfidence);
   const components = new Set(
     findings
       .filter(
         (finding) =>
           finding.component.root &&
-          dialed({ ...finding, confidence: componentConfidenceOf(finding) }, minConfidence),
+          (opened(finding) ||
+            dialed({ ...finding, confidence: componentConfidenceOf(finding) }, minConfidence)),
       )
       .map((finding) => finding.component.id),
   );
@@ -64,7 +93,7 @@ function dialsOf(
       const row = KINDS.get(code);
       return row !== undefined && severityOf(input, code, row.defaultSeverity) === "allow";
     },
-    withholds: (finding) => dialed(finding, minConfidence) || components.has(finding.component.id),
+    withholds: (finding) => own(finding) || components.has(finding.component.id),
   };
 }
 

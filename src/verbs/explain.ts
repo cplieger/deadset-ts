@@ -270,7 +270,8 @@ function explanation(analysis: RunAnalysis, subject: InventorySymbol, cascade: C
   if (found !== undefined) {
     text += reported(found);
   } else if (retained.length > 0) {
-    text += `answer: retained\n  held back by: ${counted(retained.length, "exemption class")}\n`;
+    const classes = new Set(retained.map((one) => one.class)).size;
+    text += `answer: retained\n  held back by: ${counted(classes, "exemption class")}\n`;
     for (const one of retained) {
       text += `  class: ${one.class}\t${positionKey(one.site)}\t${one.detail}\n`;
     }

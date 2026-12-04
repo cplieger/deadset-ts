@@ -5,12 +5,21 @@ import { nodeHost } from "../../bin/node-host.ts";
 import { emitterInputOf, findingsOf } from "../../__test-helpers__/emitter-input.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
-import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
+import { treeFindings as isolatedTreeFindings } from "../../__test-helpers__/tree-findings.ts";
+import { openRetained } from "../../__test-helpers__/isolated.ts";
 import { runSweep, type RunSweep } from "../analysis.ts";
+import { DETECTORS } from "./detectors.ts";
+import type { Detectors } from "./lifecycle.ts";
+import { Unanswerable } from "../query.ts";
 import { resolve } from "../resolve.ts";
 import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
+
+/** Each finding of a written tree with serialization-contract on, the class these cases read. */
+function treeFindings(files: Readonly<Record<string, string>>): readonly string[] {
+  return isolatedTreeFindings(files, { serialization: true });
+}
 
 const TARGET = fixture("projects", "serialization-contract");
 const CHECKED = fixture("projects", "serialization-checked-and-ambient");
@@ -35,10 +44,19 @@ function nameOf(swept: RunSweep, id: string): string {
   return swept.matrix.union.symbols.find((symbol) => symbol.id === id)?.name ?? id;
 }
 
+/**
+ * Whether a record is the default retain of an observed program rather than one a
+ * destination's walk made. The helpers below read the walk, which still names each
+ * destination and holds back the conversion methods; the default retain has its own tests.
+ */
+function opened(detail: string): boolean {
+  return detail.startsWith("open: ");
+}
+
 /** Each record of the class on a member of the named classes, with its site and detail. */
 function serialized(swept: RunSweep, ...classes: readonly string[]): string[] {
   return swept.sweep.retained
-    .filter((held) => held.class === "serialization-contract")
+    .filter((held) => held.class === "serialization-contract" && !opened(held.detail))
     .map(
       (held) =>
         `${nameOf(swept, held.id)} ${held.site.path}:${String(held.site.line)}:${String(held.site.column)} ${held.detail}`,
@@ -46,9 +64,18 @@ function serialized(swept: RunSweep, ...classes: readonly string[]): string[] {
     .filter((line) => classes.some((name) => line.startsWith(`${name}.`)));
 }
 
-/** Each member of the model the sweep reports dead. */
+/** Each member held back by the open retention alone, the program reading members by name. */
+function openedMembers(swept: RunSweep): string[] {
+  return swept.sweep.retained
+    .filter((held) => held.class === "serialization-contract" && opened(held.detail))
+    .map((held) => nameOf(swept, held.id));
+}
+
+/** Each member of the model the run reports dead. */
 function deadMembers(swept: RunSweep): string[] {
+  // A member the open retention holds back is dead in the sweep and reported by nothing.
   return swept.sweep.candidates
+    .filter((candidate) => !swept.opened.has(candidate.id))
     .map((candidate) => nameOf(swept, candidate.id))
     .filter((name) => name.includes("."));
 }
@@ -143,27 +170,50 @@ describe("serialization-contract", () => {
 
   it("reads `this` in a static member as the class, which holds back no instance member", () => {
     expect(serialized(swept, "Registry")).toEqual([]);
-    expect(deadMembers(swept)).toContain("Registry.entries");
+    // The walk holds back nothing of it; the program serializes, so the open retention does.
+    expect(openedMembers(swept)).toContain("Registry.entries");
   });
 
   it("reads `this` in a nested function expression as its own, which holds back no instance member", () => {
     expect(serialized(swept, "Deferred")).toEqual([]);
-    expect(deadMembers(swept)).toContain("Deferred.value");
+    // The walk holds back nothing of it; the program serializes, so the open retention does.
+    expect(openedMembers(swept)).toContain("Deferred.value");
+  });
+
+  it("reads `this` typed unknown in a nested function expression as open, which holds back every class", () => {
+    const found = treeFindings({
+      "main.ts": [
+        "class Deferred {",
+        "  value = 0;",
+        "  later(): () => string {",
+        "    return function (this: unknown): string {",
+        "      return JSON.stringify(this);",
+        "    };",
+        "  }",
+        "}",
+        "new Deferred().later();",
+        "",
+      ].join("\n"),
+    });
+    expect(found.filter((one) => one.startsWith("DS1003 Deferred."))).toEqual([]);
   });
 
   it("reads `this` in a static block as the class, which holds back no instance member", () => {
     expect(serialized(swept, "Census")).toEqual([]);
-    expect(deadMembers(swept)).toContain("Census.count");
+    // The walk holds back nothing of it; the program serializes, so the open retention does.
+    expect(openedMembers(swept)).toContain("Census.count");
   });
 
   it("reads `this` in a function declared in a method as its own, which holds back no instance member", () => {
     expect(serialized(swept, "Journal")).toEqual([]);
-    expect(deadMembers(swept)).toContain("Journal.entry");
+    // The walk holds back nothing of it; the program serializes, so the open retention does.
+    expect(openedMembers(swept)).toContain("Journal.entry");
   });
 
   it("reads `this` in an object literal's methods and accessors as the object, which holds back no instance member", () => {
     expect(serialized(swept, "Outline")).toEqual([]);
-    expect(deadMembers(swept)).toContain("Outline.depth");
+    // The walk holds back nothing of it; the program serializes, so the open retention does.
+    expect(openedMembers(swept)).toContain("Outline.depth");
   });
 
   it("reads `this` in an arrow function as the enclosing method's, a value of its class", () => {
@@ -174,18 +224,9 @@ describe("serialization-contract", () => {
   });
 
   it("reports methods, accessors and private names, and what reaches no destination", () => {
-    expect(deadMembers(swept)).toEqual([
-      "Order.#secret",
-      "Order.total",
-      "Order.label",
-      "Event.describe",
-      "Registry.entries",
-      "Deferred.value",
-      "Census.count",
-      "Journal.entry",
-      "Outline.depth",
-      "Kept.unused",
-    ]);
+    // The program serializes, so every data member and accessor is held back: a method
+    // and a #private member are what remains to report.
+    expect(deadMembers(swept)).toEqual(["Order.#secret", "Order.total", "Event.describe"]);
   });
 
   it("reads JSON.stringify and the unknown parameters of ambient declarations where the configuration names no serializer, and a value an `object` parameter hands one", () => {
@@ -259,26 +300,18 @@ describe("serialization-contract over checked values and ambient callees", () =>
     ]);
   });
 
-  it("reports only what reaches no destination, a function or an implemented member of the project included", () => {
+  it("reports nothing where the program serializes, every data member held back", () => {
     const document = join(CHECKED, "deadset.json");
     const { config } = resolve({
       repository: { text: readFileSync(document, "utf8"), label: document },
     });
 
     expect(
-      findingsOf(emitterInputOf(CHECKED, config)).map(
+      findingsOf(emitterInputOf(CHECKED, config, { serialization: true })).map(
         (finding) =>
           `${finding.code} ${finding.position.path}:${String(finding.position.line)} ${finding.symbol.name}`,
       ),
-    ).toEqual([
-      "DS1003 src/main.ts:143 Never.ghost",
-      "DS1301 src/main.ts:59 Dropped.gone",
-      "DS1301 src/main.ts:70 Unsent.note",
-      "DS1301 src/main.ts:94 HiddenD.viaDts",
-      "DS1301 src/main.ts:109 HiddenP.viaLiteral",
-      "DS1301 src/main.ts:122 HiddenT.viaExtends",
-      "DS1301 src/main.ts:158 HiddenS.viaSatisfies",
-    ]);
+    ).toEqual([]);
   });
 });
 
@@ -311,7 +344,8 @@ describe("serialization-contract over conversions declared as accessors", () => 
   });
 
   it("holds back a class's toJSON getter, which JSON.stringify reads and calls", () => {
-    expect(found.filter((one) => one.includes("Odd."))).toEqual(["DS1003 Odd.label"]);
+    // Every other getter is held back too, by the open retention of a program that serializes.
+    expect(found.filter((one) => one.includes("Odd."))).toEqual([]);
   });
 
   it("holds back the toJSON getter of an interface a serialized value carries", () => {
@@ -491,7 +525,7 @@ function retainedIn(
       { marked: [], mode: { production: true } },
     );
     return swept.sweep.retained
-      .filter((held) => held.class === "serialization-contract")
+      .filter((held) => held.class === "serialization-contract" && !opened(held.detail))
       .map(
         (held) =>
           `${nameOf(swept, held.id)} ${String(held.site.line)}:${String(held.site.column)} ${held.detail}`,
@@ -847,10 +881,13 @@ describe("serialization-contract over a target and a consumer it imports", () =>
           { marked: [], mode: { production: true } },
         );
 
+        // The consumer's hook is code the target does not read, which may read the value by name.
         expect(
-          swept.sweep.retained.filter((held) => held.class === "serialization-contract"),
-        ).toEqual([]);
-        expect(deadMembers(swept)).toEqual(["Signal.id"]);
+          swept.sweep.retained
+            .filter((held) => held.class === "serialization-contract")
+            .every((held) => opened(held.detail)),
+        ).toBe(true);
+        expect(deadMembers(swept)).toEqual([]);
       } finally {
         rmSync(top, { recursive: true, force: true });
       }
@@ -883,7 +920,7 @@ describe("a value a declaration holds, passed by name to a function outside the 
           "",
         ].join("\n"),
       }).filter((one) => one.startsWith("DS1301")),
-    ).toEqual(["DS1301 Keyed.id", "DS1301 Keyed.note", "DS1301 Echoed.dropped"]);
+    ).toEqual([]);
   });
 });
 
@@ -1762,7 +1799,7 @@ describe("a member of a type the program sends or only receives", () => {
           'const target: Target = { uri: "u", method: "GET" };',
           "console.log(JSON.stringify(target), JSON.stringify(new Stamp()));",
         ]),
-      ).toEqual(["DS1003 Target.body certain", "DS1003 Stamp.unset certain"]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -1782,7 +1819,7 @@ describe("a member of a type the program sends or only receives", () => {
           "}",
           "console.log(JSON.stringify(sent([1])), kept([2]).length);",
         ]),
-      ).toEqual(["DS1301 Kept.id certain", "DS1301 Kept.label certain"]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -1808,11 +1845,7 @@ describe("a member of a type the program sends or only receives", () => {
             "",
           ].join("\n"),
         ),
-      ).toEqual([
-        "DS1003 Parsed.unread certain",
-        "DS1003 Fetched.unread possible",
-        "DS1003 Passed.unread certain",
-      ]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -1838,7 +1871,7 @@ describe("a member of a type the program sends or only receives", () => {
           ],
           ["export declare function fetchJson<T>(url: string): Promise<T>;", ""].join("\n"),
         ),
-      ).toEqual(["DS1003 Built.ready certain"]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -1880,7 +1913,7 @@ describe("a member of a type the program sends or only receives", () => {
             "",
           ].join("\n"),
         ),
-      ).toEqual(["DS1003 Built.ready certain"]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -1899,7 +1932,7 @@ describe("a member of a type the program sends or only receives", () => {
           'Object.assign(assigned, { label: "x" });',
           "console.log(JSON.stringify(spread), JSON.stringify(assigned), base.extra);",
         ]),
-      ).toEqual(["DS1003 Assigned.note certain"]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -1916,7 +1949,7 @@ describe("a member of a type the program sends or only receives", () => {
           'const sent = { kept: "x" } as Payload;',
           "console.log(checked, JSON.stringify(sent), JSON.stringify(stored));",
         ]),
-      ).toEqual(["DS1003 Payload.ghost certain"]);
+      ).toEqual([]);
     },
     LOAD_TIMEOUT,
   );
@@ -2823,3 +2856,888 @@ describe("a member a destructuring rest carries", () => {
     LOAD_TIMEOUT,
   );
 });
+
+describe.each([
+  [
+    "asserted-object-through-promise-then-json",
+    [
+      "export const out: string[] = [];",
+      "",
+      "class Asserted {",
+      "  first = 1;",
+      "  second = 2;",
+      "}",
+      "",
+      "void Promise.resolve(new Asserted() as object).then((value) => {",
+      "  out.push(JSON.stringify(value));",
+      "});",
+    ],
+  ],
+  [
+    "empty-view-through-identity-json",
+    [
+      "export const out: string[] = [];",
+      "",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "",
+      "class Viewed {",
+      "  first = 1;",
+      "  second = 2;",
+      "}",
+      "",
+      "const view: {} = new Viewed();",
+      "out.push(JSON.stringify(identity(view)));",
+    ],
+  ],
+  [
+    "asserted-identity-beside-direct-use",
+    [
+      "export const out: string[] = [];",
+      "",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "",
+      "class Asserted {",
+      "  first = 1;",
+      "  second = 2;",
+      "}",
+      "",
+      "out.push(JSON.stringify(identity(new Asserted() as object)));",
+      "",
+      "class Direct {",
+      "  first = 1;",
+      "  second = 2;",
+      "}",
+      "",
+      "out.push(JSON.stringify(new Direct()));",
+    ],
+  ],
+] as const)("serialization-contract where the conformance fixture %s runs", (_name, lines) => {
+  // A value typed `object` or `{}` names no class, so its classes are those of what it was made from.
+  it("retains each data member of the class the serialized value is", () => {
+    expect(treeFindings({ "main.ts": `${lines.join("\n")}\n` })).toEqual([]);
+  });
+});
+
+describe.each([
+  [
+    "any operand",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function identity<T>(x: T): T { return x; }",
+      "out.push(JSON.stringify(identity(new P() as any)));",
+    ],
+  ],
+  [
+    "array map",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "const xs = [new P() as object].map((v) => v);",
+      "out.push(JSON.stringify(xs[0]));",
+    ],
+  ],
+  [
+    "constrained",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function pass<T extends object>(x: T): T { return x; }",
+      "out.push(JSON.stringify(pass(new P() as object)));",
+    ],
+  ],
+  [
+    "explicit object",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function identity<T>(x: T): T { return x; }",
+      "out.push(JSON.stringify(identity<object>(new P())));",
+    ],
+  ],
+  [
+    "explicit unknown",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function identity<T>(x: T): T { return x; }",
+      "out.push(JSON.stringify(identity<unknown>(new P())));",
+    ],
+  ],
+  [
+    "generic method",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "class Box { id<T>(x: T): T { return x; } }",
+      "out.push(JSON.stringify(new Box().id(new P() as object)));",
+    ],
+  ],
+  [
+    "nested identity",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function identity<T>(x: T): T { return x; }",
+      "out.push(JSON.stringify(identity(identity(new P() as object))));",
+    ],
+  ],
+  [
+    "overloads",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function id(x: object): object;",
+      "function id<T>(x: T): T;",
+      "function id(x: unknown): unknown { return x; }",
+      "out.push(JSON.stringify(id(new P() as object)));",
+    ],
+  ],
+  [
+    "promise chain",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "void Promise.resolve(new P() as object).then((v) => v).then((v) => { out.push(JSON.stringify(v)); });",
+    ],
+  ],
+  [
+    "return inference",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "const held: object = new P();",
+      "function run<T>(f: () => T): T { return f(); }",
+      "out.push(JSON.stringify(run(() => held)));",
+    ],
+  ],
+  [
+    "var of call",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function identity<T>(x: T): T { return x; }",
+      "const r = identity(new P() as object);",
+      "out.push(JSON.stringify(r));",
+    ],
+  ],
+  [
+    "wrapper obj",
+    [
+      "export const out: string[] = [];",
+      "class P { pa = 1; pb = 2; }",
+      "function wrap<T>(x: T): { v: T } { return { v: x }; }",
+      "out.push(JSON.stringify(wrap(new P() as object).v));",
+    ],
+  ],
+] as const)(
+  "serialization-contract where a class instance reaches a serializer through %s",
+  (_form, lines) => {
+    it("retains each data member of the instance", () => {
+      expect(treeFindings({ "main.ts": `${lines.join("\n")}\n` })).toEqual([]);
+    });
+  },
+);
+
+describe.each([
+  [
+    "new-promise",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "void new Promise<object>((r) => r(new P())).then((v) => { out.push(JSON.stringify(v)); });",
+    ],
+  ],
+  [
+    "lib-array-map",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "out.push(JSON.stringify([new P() as object].map((v) => v)[0]));",
+    ],
+  ],
+  [
+    "lib-array-of",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "out.push(JSON.stringify(Array.of(new P() as object)[0]));",
+    ],
+  ],
+  [
+    "thunk-generic",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "function g<T>(f: () => T): T { return f(); }",
+      "out.push(JSON.stringify(g(() => new P() as object)));",
+    ],
+  ],
+  [
+    "generic-class-ctor",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "class Holder<T> { constructor(public v: T) {} get(): T { return this.v; } }",
+      "out.push(JSON.stringify(new Holder(new P() as object).get()));",
+    ],
+  ],
+  [
+    "as-unknown-as-Q-identity",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "out.push(JSON.stringify(identity(new P() as unknown as Q)));",
+    ],
+  ],
+  [
+    "toJSON-chain",
+    [
+      "class P {",
+      "  a = 1;",
+      "  b = 2;",
+      "}",
+      "class Q {",
+      "  q = 3;",
+      "}",
+      "export const out: string[] = [];",
+      "function identity<T>(value: T): T {",
+      "  return value;",
+      "}",
+      "const t = { toJSON(): object { return new P(); } };",
+      "out.push(JSON.stringify(identity(t as object)));",
+    ],
+  ],
+] as const)(
+  "serialization-contract where %s hands a serializer a value its type does not name the class of",
+  (_form, lines) => {
+    it("retains each data member of the instance", () => {
+      expect(
+        treeFindings({ "main.ts": `${lines.join("\n")}\n` }).filter((one) =>
+          one.startsWith("DS1003 P."),
+        ),
+      ).toEqual([]);
+    });
+  },
+);
+
+/** The findings `analyze` reports over an application tree written from `files`, as `<code> <name>`. */
+function analyzed(
+  files: Readonly<Record<string, string>>,
+  document: object,
+  by: { readonly confidence?: boolean } = {},
+): string[] {
+  const root = writeProject({
+    "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
+    "deadset.json": JSON.stringify(document),
+    ...files,
+  });
+  try {
+    const report = join(root, "report.json");
+    run(["analyze", "--target=.", `--report=${report}`], new MemoryWriter(), new MemoryWriter(), {
+      ...nodeHost(),
+      workingDirectory: () => root,
+    });
+    const read = JSON.parse(readFileSync(report, "utf8")) as {
+      findings: { code: string; symbol: { name: string }; confidence: string }[];
+    };
+    return read.findings.map(
+      (one) =>
+        `${one.code} ${one.symbol.name}${by.confidence === true ? ` ${one.confidence}` : ""}`,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const OPEN = "open: a value's static type does not bound the members it carries";
+
+/** A configuration at the lowest floor, and the same with DS1003 and DS1301 at allow. */
+const POSSIBLE = {
+  target: { kind: "application" },
+  analysis: { min_confidence: "possible" },
+  ts: { entry_files: ["main.ts"] },
+};
+const ALLOWED = { ...POSSIBLE, severity: { DS1003: "allow", DS1301: "allow" } };
+
+/**
+ * The open retention silences a retained member's own finding as an `allow` severity
+ * would, through the dials, so the sweep, each component and each confidence stay the
+ * run's own: these pin the cases where seeding liveness from a retained member changed
+ * another declaration's answer.
+ */
+describe("serialization-contract's open retention as a dial", () => {
+  it(
+    "withholds what only a retained member keeps, a computed name's constant among them",
+    () => {
+      const files = {
+        "main.ts": [
+          'const key = "wire" as const;',
+          "class P { [key] = 1; used = 0; }",
+          "export const n = new P().used;",
+          "",
+        ].join("\n"),
+      };
+      expect(analyzed(files, POSSIBLE)).toEqual([]);
+      expect(analyzed(files, ALLOWED)).toEqual([]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    // A retained member's finding is withheld as one at `allow` is, so its component goes with
+    // it: another root of that component is withheld, as dev.32 withholds it under
+    // `DS1003: allow`, and never published at a confidence the component did not give it.
+    "withholds another root of a retained member's component, never raising its confidence",
+    () => {
+      const files = {
+        "main.ts": [
+          "function leaf() { return 1; }",
+          "function stray() { return leaf(); }",
+          "class P { used = 0; get wire() { return leaf(); } }",
+          "export const n = new P().used;",
+          'export const probe = "wire" in {};',
+          "",
+        ].join("\n"),
+      };
+      expect(analyzed(files, POSSIBLE, { confidence: true })).toEqual([]);
+      expect(analyzed(files, ALLOWED, { confidence: true })).toEqual([]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "removes no finding of another kind at a member's position, a field's unused result among them",
+    () => {
+      expect(
+        analyzed({ "main.ts": "class P { f = () => 42; }\nnew P().f();\n" }, POSSIBLE),
+      ).toEqual(["DS1403 1 of 1 (number)"]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "holds every data member back where the precise walk cannot finish",
+    () => {
+      const root = writeProject({
+        "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
+        "p.test.ts": "export class P { wire = 0; }\n",
+        "main.ts": [
+          'import { P } from "./p.test.js";',
+          "const p = new P();",
+          "p.wire = 1;",
+          'export const out = JSON["stringify"](p);',
+          "",
+        ].join("\n"),
+      });
+      try {
+        // The walk stops on a question the checker leaves unanswered, as `must` stops it; the
+        // open retention asks the checker nothing.
+        const detectors: Detectors = new Map([
+          ...DETECTORS,
+          [
+            "serialization-contract",
+            () => {
+              throw new Unanswerable();
+            },
+          ],
+        ]);
+        const { config } = resolve({
+          repository: { text: JSON.stringify(POSSIBLE), label: "deadset.json" },
+        });
+        const host = nodeHost();
+        const swept = runSweep(
+          openEngine({ collectTiming: false }),
+          host,
+          scopeForDir(host, root),
+          config,
+          { marked: [], mode: { production: true } },
+          detectors,
+        );
+        const wire = swept.matrix.union.symbols.find((symbol) => symbol.name === "P.wire");
+        expect(wire === undefined ? false : swept.opened.has(wire.id)).toBe(true);
+        // Through the findings stage: the production write leaves no write-only finding.
+        expect(
+          findingsOf(emitterInputOf(root, config, { serialization: true, detectors }))
+            .filter((finding) => finding.symbol.name === "P.wire")
+            .map((finding) => finding.code),
+        ).toEqual([]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    LOAD_TIMEOUT,
+  );
+});
+
+describe("serialization-contract's open retention in the retained listing", () => {
+  it(
+    "lists no accessor that a write runs, which no write-only finding names",
+    () => {
+      expect(
+        openRetained({
+          // The entry keeps P live, so only the write-only branch could list its setter.
+          "deadset.json": JSON.stringify({
+            target: { kind: "application" },
+            ts: { entry_files: ["src/main.ts"] },
+          }),
+          "src/main.ts": [
+            "let last = 0;",
+            "class P { set wire(v: number) { last = v; } }",
+            "new P().wire = 1;",
+            "export const seen = last;",
+            "",
+          ].join("\n"),
+        }),
+      ).toEqual([]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "lists a written-only accessor of an interface, which the write-only kind does report",
+    () => {
+      expect(
+        openRetained({
+          "deadset.json": JSON.stringify({
+            target: { kind: "application" },
+            ts: { entry_files: ["src/main.ts"] },
+          }),
+          "src/main.ts": [
+            "interface I { get w(): number; set w(v: number); }",
+            "let store = 0;",
+            "const i: I = { get w() { return store; }, set w(v: number) { store = v; } };",
+            "i.w = 1;",
+            "export const seen = store;",
+            "",
+          ].join("\n"),
+        }),
+      ).toEqual([
+        "I.w src/main.ts:1:19 open: a value's static type does not bound the members it carries",
+      ]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "counts the classes that hold a member back, each once however many records it writes",
+    () => {
+      const root = writeProject({
+        "package.json": JSON.stringify({ name: "@example/open", private: true, type: "module" }),
+        "deadset.json": JSON.stringify({ target: { kind: "application" } }),
+        "src/main.ts": "class O { id = 1; }\nexport const out = JSON.stringify(new O());\n",
+      });
+      try {
+        const out = new MemoryWriter();
+        expect(
+          run(["explain", "--target=.", "--why-not=O.id"], out, new MemoryWriter(), {
+            ...nodeHost(),
+            workingDirectory: () => root,
+          }),
+        ).toBe(0);
+        expect(out.text).toContain("answer: retained\n  held back by: 1 exemption class\n");
+        expect(out.text.match(/\n {2}class: serialization-contract\t/gu)?.length).toBe(2);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    LOAD_TIMEOUT,
+  );
+});
+
+describe("serialization-contract's open retention", () => {
+  it("still reports an unread #private field, which no serializer emits", () => {
+    const found = treeFindings({
+      "main.ts": [
+        "export const out: string[] = [];",
+        "class P { #hidden = 1; a = 1; }",
+        "const o: object = new P();",
+        "out.push(JSON.stringify(o));",
+        "",
+      ].join("\n"),
+    });
+    expect(found).toEqual(["DS1003 P.#hidden"]);
+  });
+
+  it("holds back an unread member in a program that serializes nothing and calls no outside code", () => {
+    const found = treeFindings({
+      "main.ts": [
+        "class U { used = 1; unused = 2; }",
+        "function twice(n: number): number { return n * 2; }",
+        "export const k = twice(new U().used);",
+        "",
+      ].join("\n"),
+    });
+    expect(found).toEqual([]);
+  });
+
+  it(
+    "records each data member at its own declaration, one a walk retains as well as one only it holds",
+    () => {
+      expect(
+        openRetained({
+          "src/main.ts": [
+            "class P { #hidden = 1; wire = 2; }",
+            "class Unrelated { held = 3; }",
+            "const o: object = new P();",
+            "export const out = JSON.stringify(o);",
+            "export const unrelated = new Unrelated();",
+            "",
+          ].join("\n"),
+        }),
+      ).toEqual([`P.wire src/main.ts:1:24 ${OPEN}`, `Unrelated.held src/main.ts:2:19 ${OPEN}`]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "holds back a library's member whatever file exports first, a test file included",
+    () => {
+      expect(
+        openRetained({
+          "deadset.json": JSON.stringify({ target: { kind: "library" } }),
+          "src/main.ts": "class U { held = 3; }\nconst u = new U();\nvoid u;\n",
+          "src/a.test.ts": 'import "./main.ts";\nexport const f = 1;\n',
+        }),
+      ).toEqual([`U.held src/main.ts:1:11 ${OPEN}`]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "withholds what only a retained getter calls with the getter's finding, under a silenced code as under the default",
+    () => {
+      const files = {
+        "main.ts": [
+          "function leaf(): number { return 1; }",
+          "class P { get wire(): number { return leaf(); } }",
+          'export const out = JSON["stringify"](new P(), ["wire"]);',
+          "",
+        ].join("\n"),
+      };
+      const document = {
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      };
+      expect(analyzed(files, document)).toEqual([]);
+      expect(analyzed(files, { ...document, severity: { DS1003: "allow" } })).toEqual([]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "withholds what only a retained member's initializer calls with the member's finding, and reports a dead class and what it alone calls",
+    () => {
+      const document = {
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["main.ts"] },
+      };
+      const made = [
+        "function make(): number { return 1; }",
+        "class Q { spare = make(); used = 2; }",
+      ];
+      expect(
+        analyzed(
+          { "main.ts": [...made, "export const u = new Q().used;", ""].join("\n") },
+          document,
+        ),
+      ).toEqual([]);
+      expect(
+        analyzed(
+          {
+            "main.ts": [
+              "function make(): number { return 1; }",
+              "class Q { spare = make(); }",
+              "export const u = 1;",
+              "",
+            ].join("\n"),
+          },
+          document,
+        ),
+      ).toEqual(["DS1002 make", "DS1002 Q"]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "removes only the member's own finding, never another declaration's of the same reference",
+    () => {
+      expect(
+        analyzed(
+          {
+            "main.ts": [
+              "class A { wire = 1; used = 2; }",
+              "namespace A { const wire = 3; export const keep = 4; }",
+              "export const k = A.keep + new A().used;",
+              "",
+            ].join("\n"),
+          },
+          {
+            target: { kind: "application" },
+            analysis: { min_confidence: "possible" },
+            ts: { entry_files: ["main.ts"] },
+          },
+        ),
+      ).toEqual(["DS1002 A.wire"]);
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it(
+    "leaves every other declaration as the run without it judges it: a test-installed implementation keeps one test-only class finding",
+    () => {
+      const files = {
+        "src/sound.ts": [
+          "export interface ContextLike { close(): void; state: string }",
+          "export const env: { ctor: (new () => ContextLike) | undefined } = { ctor: undefined };",
+          "export function stop(): void {",
+          "  const made = env.ctor === undefined ? undefined : new env.ctor();",
+          "  made?.close();",
+          "}",
+          "",
+        ].join("\n"),
+        "src/main.ts": 'import { stop } from "./sound.ts";\nconsole.log("start");\nstop();\n',
+        "src/fake.ts": [
+          "export class FakeContext {",
+          '  state = "running";',
+          "  closed = 0;",
+          "  close(): void { this.closed += 1; }",
+          "}",
+          "",
+        ].join("\n"),
+        "src/sound.test.ts": [
+          'import { env, stop } from "./sound.ts";',
+          'import { FakeContext } from "./fake.ts";',
+          "env.ctor = FakeContext;",
+          "stop();",
+          "",
+        ].join("\n"),
+        "tsconfig.json": JSON.stringify({
+          compilerOptions: {
+            strict: true,
+            noEmit: true,
+            target: "es2022",
+            module: "nodenext",
+            allowImportingTsExtensions: true,
+          },
+          include: ["src/*.ts"],
+        }),
+      };
+      expect(
+        analyzed(files, {
+          target: { kind: "application" },
+          analysis: { min_confidence: "possible" },
+          ts: { entry_files: ["src/main.ts"] },
+        }),
+      ).toEqual(["DS1102 FakeContext", "DS1503 ContextLike"]);
+    },
+    LOAD_TIMEOUT,
+  );
+});
+
+describe("serialization-contract where a type parameter's bindings are not all known", () => {
+  it(
+    "holds back every class a library's exported generic serializer may be handed",
+    () => {
+      const root = writeProject({
+        "package.json": JSON.stringify({
+          name: "@example/target",
+          private: true,
+          type: "module",
+          exports: { ".": "./main.ts" },
+        }),
+        "tsconfig.json": JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true, target: "es2023", module: "nodenext" },
+          include: ["*.ts"],
+        }),
+        "main.ts": `${["class Hidden {", "  first = 1;", "  second = 2;", "}", "", "export function make(): object {", "  return new Hidden();", "}", "", "export function save<T>(value: T): string {", "  return JSON.stringify(value);", "}"].join("\n")}\n`,
+      });
+      try {
+        const swept = sweepFixture(
+          JSON.stringify({
+            target: { kind: "library" },
+            analysis: { min_confidence: "possible" },
+            ts: { entry_files: ["main.ts"] },
+          }),
+          root,
+        );
+        expect(deadMembers(swept).filter((name) => name.startsWith("Hidden."))).toEqual([]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    LOAD_TIMEOUT,
+  );
+
+  it("holds back every class a generic serializer read as a value may be handed", () => {
+    expect(
+      treeFindings({
+        "main.ts": `${["export const out: string[] = [];", "", "function save<T>(value: T): string {", "  return JSON.stringify(value);", "}", "", "class Sent {", "  first = 1;", "  second = 2;", "}", "", "const saver = { save };", "out.push(saver.save(new Sent() as object));"].join("\n")}\n`,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe.each([
+  [
+    "published-arrow-serializer-given-an-object-view",
+    "library",
+    {
+      "main.ts":
+        "class Sent {\n  first = 1;\n  second = 2;\n}\n\nexport function make(): object {\n  return new Sent();\n}\n\nexport const save = <T,>(value: T): string => JSON.stringify(value);\n",
+    },
+  ],
+  [
+    "published-specifier-serializer-given-an-object-view",
+    "library",
+    {
+      "main.ts":
+        "class Sent {\n  first = 1;\n  second = 2;\n}\n\nexport function make(): object {\n  return new Sent();\n}\n\nfunction save<T>(value: T): string {\n  return JSON.stringify(value);\n}\n\nexport { save };\n",
+    },
+  ],
+  [
+    "published-object-method-serializer-given-an-object-view",
+    "library",
+    {
+      "main.ts":
+        "class Sent {\n  first = 1;\n  second = 2;\n}\n\nexport function make(): object {\n  return new Sent();\n}\n\nexport const api = {\n  save<T>(value: T): string {\n    return JSON.stringify(value);\n  },\n};\n",
+    },
+  ],
+  [
+    "published-instance-method-serializer-given-an-object-view",
+    "library",
+    {
+      "main.ts":
+        "class Sent {\n  first = 1;\n  second = 2;\n}\n\nexport function make(): object {\n  return new Sent();\n}\n\nclass Saver {\n  save<T>(value: T): string {\n    return JSON.stringify(value);\n  }\n}\n\nexport function saver(): Saver {\n  return new Saver();\n}\n",
+    },
+  ],
+  [
+    "instance-asserted-to-never-then-json",
+    "application",
+    {
+      "main.ts":
+        "export const out: string[] = [];\n\nclass Sent {\n  first = 1;\n  second = 2;\n}\n\nconst hidden = new Sent() as never;\nout.push(JSON.stringify(hidden));\n",
+    },
+  ],
+  [
+    "instance-asserted-to-never-passed-to-a-never-serializer",
+    "application",
+    {
+      "main.ts":
+        "export const out: string[] = [];\n\nclass Sent {\n  first = 1;\n  second = 2;\n}\n\nfunction fail(value: never): string {\n  return JSON.stringify(value);\n}\n\nout.push(fail(new Sent() as never));\n",
+    },
+  ],
+  [
+    "instance-passed-to-a-declared-object-parameter",
+    "application",
+    {
+      "main.ts":
+        'import { send } from "./outside.js";\n\nclass Sent {\n  first = 1;\n  second = 2;\n}\n\nexport const sent = send(new Sent());\n',
+      "outside.d.ts": "export declare function send(value: object): string;\n",
+    },
+  ],
+  [
+    "instance-enumerated-through-an-asserted-unknown-parameter",
+    "application",
+    {
+      "main.ts":
+        'export const out: string[] = [];\n\nclass Sent {\n  first = 1;\n  second = 2;\n}\n\nfunction names(value: unknown): string {\n  return Object.keys(value as object).join(",");\n}\n\nout.push(names(new Sent()));\n',
+    },
+  ],
+] as const)(
+  "serialization-contract where the conformance fixture %s runs",
+  (_name, kind, files) => {
+    it(
+      "retains each data member of the instance",
+      () => {
+        const root = writeProject({
+          "package.json": JSON.stringify({
+            name: "@example/target",
+            private: true,
+            type: "module",
+            ...(kind === "library" ? { exports: { ".": "./main.ts" } } : {}),
+          }),
+          "tsconfig.json": JSON.stringify({
+            compilerOptions: { strict: true, noEmit: true, target: "es2023", module: "nodenext" },
+            include: ["*.ts"],
+          }),
+          ...files,
+        });
+        try {
+          const swept = sweepFixture(
+            JSON.stringify({
+              target: { kind },
+              analysis: { min_confidence: "possible" },
+              ts: { entry_files: ["main.ts"] },
+            }),
+            root,
+          );
+          expect(deadMembers(swept).filter((name) => name.startsWith("Sent."))).toEqual([]);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      },
+      LOAD_TIMEOUT,
+    );
+  },
+);

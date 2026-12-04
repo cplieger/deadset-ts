@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { isolatedFiles } from "../../__test-helpers__/isolated.ts";
 import { nodeHost } from "../../bin/node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { run, type Writer } from "../run.ts";
@@ -37,23 +38,25 @@ class MemoryWriter implements Writer {
 
 /** `markup` starts at line 1, column 11, after `<template>`. */
 function retainedByMarkup(markup: string): string[] {
-  const root = writeProject({
-    "package.json": `${JSON.stringify({ name: "app", private: true, type: "module", main: "./src/main.ts" })}\n`,
-    "deadset.json": `${JSON.stringify({ target: { kind: "application" } })}\n`,
-    "tsconfig.json": `${JSON.stringify({
-      compilerOptions: {
-        strict: true,
-        target: "ESNext",
-        lib: ["ESNext"],
-        module: "NodeNext",
-        moduleResolution: "nodenext",
-        noEmit: true,
-      },
-      include: ["src/**/*.ts", "src/**/*.vue"],
-    })}\n`,
-    "src/main.ts": 'import View from "./View.vue";\n\nexport const all = [View];\n',
-    "src/View.vue": `<template>${markup}</template>\n${SCRIPT}`,
-  });
+  const root = writeProject(
+    isolatedFiles({
+      "package.json": `${JSON.stringify({ name: "app", private: true, type: "module", main: "./src/main.ts" })}\n`,
+      "deadset.json": `${JSON.stringify({ target: { kind: "application" } })}\n`,
+      "tsconfig.json": `${JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          target: "ESNext",
+          lib: ["ESNext"],
+          module: "NodeNext",
+          moduleResolution: "nodenext",
+          noEmit: true,
+        },
+        include: ["src/**/*.ts", "src/**/*.vue"],
+      })}\n`,
+      "src/main.ts": 'import View from "./View.vue";\n\nexport const all = [View];\n',
+      "src/View.vue": `<template>${markup}</template>\n${SCRIPT}`,
+    }),
+  );
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });

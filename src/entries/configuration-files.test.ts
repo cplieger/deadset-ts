@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { openFiltered } from "../../__test-helpers__/isolated.ts";
 import { nodeHost } from "../../bin/node-host.ts";
 import { emitterInputOf } from "../../__test-helpers__/emitter-input.ts";
 import { fixture } from "../../__test-helpers__/fixtures.ts";
@@ -586,4 +587,18 @@ describe("a configuration file a script names by its configuration flag", () => 
       ).sort(),
     ).toEqual(["@example/boundary", "@example/commented", "@example/home", "@example/tilde"]);
   });
+});
+
+// The cases above isolate their rule from serialization-contract; this one runs the
+// default configuration, the class on, over this family's own shape: the open retention
+// removes only the findings of data members it holds back and adds none.
+describe("the open retention under the default configuration", () => {
+  it("removes only data-member findings, and adds none, over a file no entry reaches beside an entry's member", () => {
+    expect(
+      openFiltered({
+        "main.ts": "class E { spare = 1; }\nconsole.log(new E());\n",
+        "orphan.ts": "export class Orphan { field = 1; }\n",
+      }),
+    ).toEqual({ removed: ["DS1003 E.spare"], added: [] });
+  }, 60_000);
 });

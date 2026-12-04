@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { emitterInputOf, findingsOf } from "./emitter-input.ts";
 import { writeProject } from "./projects.ts";
 import { resolve } from "../src/resolve.ts";
+import type { Serialization } from "./isolated.ts";
 
 /** The compiler configuration of a tree whose source reads the DOM and worker libraries. */
 const TSCONFIG = `${JSON.stringify({
@@ -20,7 +21,10 @@ const TSCONFIG = `${JSON.stringify({
  * Each finding of an application tree written from `files`, entered at `main.ts`, as
  * `<code> <subject name>`, at the lowest minimum confidence, the tree removed afterwards.
  */
-export function treeFindings(files: Readonly<Record<string, string>>): readonly string[] {
+export function treeFindings(
+  files: Readonly<Record<string, string>>,
+  by: Serialization = {},
+): readonly string[] {
   const root = writeProject({
     "tsconfig.json": TSCONFIG,
     "package.json": JSON.stringify({ name: "@example/tree", private: true, type: "module" }),
@@ -37,7 +41,7 @@ export function treeFindings(files: Readonly<Record<string, string>>): readonly 
         label: "deadset.json",
       },
     });
-    return findingsOf(emitterInputOf(root, config)).map(
+    return findingsOf(emitterInputOf(root, config, by)).map(
       (finding) => `${finding.code} ${finding.symbol.name}`,
     );
   } finally {

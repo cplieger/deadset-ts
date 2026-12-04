@@ -12,18 +12,19 @@ import { interfaceSatisfaction } from "./interface-satisfaction.ts";
 import { projectSites } from "./sites.ts";
 import { type Inventory } from "../inventory.ts";
 import { inventory } from "../inventory/enumerate.ts";
-import { resolve } from "../resolve.ts";
 import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine, runSession } from "../session.ts";
+import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
+import { resolveIsolated } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "interface-satisfaction");
 
 /** The fixture swept for production under its own configuration, with the shipped detectors. */
 function sweepFixture(): RunSweep {
   const document = join(TARGET, "deadset.json");
-  const { config } = resolve({
-    repository: { text: readFileSync(document, "utf8"), label: document },
+  const { config } = resolveIsolated({
+    repository: { text: isolatedDocument(readFileSync(document, "utf8")), label: document },
   });
   const host = nodeHost();
   return runSweep(openEngine({ collectTiming: true }), host, scopeForDir(host, TARGET), config, {
@@ -49,7 +50,7 @@ function sweepWritten(files: Readonly<Record<string, string>>): Swept {
     ...files,
   });
   try {
-    const { config } = resolve({
+    const { config } = resolveIsolated({
       repository: {
         text: JSON.stringify({
           target: { kind: "application" },

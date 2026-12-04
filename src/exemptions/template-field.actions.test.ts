@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { isolatedFiles } from "../../__test-helpers__/isolated.ts";
 import { nodeHost } from "../../bin/node-host.ts";
 import { writeProject } from "../../__test-helpers__/projects.ts";
 import { run, type Writer } from "../run.ts";
@@ -25,18 +26,20 @@ class MemoryWriter implements Writer {
 }
 
 function retainedBy(template: string, delimiters?: { left: string; right: string }): string[] {
-  const root = writeProject({
-    "package.json": `${JSON.stringify({ name: "app", private: true, type: "module", main: "./src/main.ts" })}\n`,
-    "deadset.json": `${JSON.stringify({
-      target: { kind: "application" },
-      analysis: {
-        template_dirs: ["templates"],
-        ...(delimiters === undefined ? {} : { template_delimiters: delimiters }),
-      },
-    })}\n`,
-    "src/main.ts": PAGE,
-    "templates/page.html": template,
-  });
+  const root = writeProject(
+    isolatedFiles({
+      "package.json": `${JSON.stringify({ name: "app", private: true, type: "module", main: "./src/main.ts" })}\n`,
+      "deadset.json": `${JSON.stringify({
+        target: { kind: "application" },
+        analysis: {
+          template_dirs: ["templates"],
+          ...(delimiters === undefined ? {} : { template_delimiters: delimiters }),
+        },
+      })}\n`,
+      "src/main.ts": PAGE,
+      "templates/page.html": template,
+    }),
+  );
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });

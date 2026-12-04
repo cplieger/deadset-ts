@@ -10,6 +10,7 @@ import { resolve } from "../resolve.ts";
 import { run, type Writer } from "../run.ts";
 import { scopeForDir } from "../scope.ts";
 import { openEngine } from "../session.ts";
+import { isolatedDocument } from "../../__test-helpers__/isolated.ts";
 
 const TARGET = fixture("projects", "decorators");
 
@@ -17,7 +18,7 @@ const TARGET = fixture("projects", "decorators");
 function sweepFixture(document?: string): RunSweep {
   const path = join(TARGET, "deadset.json");
   const { config } = resolve({
-    repository: { text: document ?? readFileSync(path, "utf8"), label: path },
+    repository: { text: isolatedDocument(document ?? readFileSync(path, "utf8")), label: path },
   });
   const host = nodeHost();
   return runSweep(openEngine({ collectTiming: false }), host, scopeForDir(host, TARGET), config, {
@@ -115,7 +116,8 @@ describe("print-retained over a project whose classes carry decorators", () => {
   it("holds back the members of a decorated generic class, not its type parameters", () => {
     const root = writeProject({
       "package.json": '{ "name": "@example/boxes", "type": "module", "main": "./src/main.ts" }\n',
-      "deadset.json": '{ "target": { "kind": "application" } }\n',
+      "deadset.json":
+        '{ "target": { "kind": "application" }, "exemptions": { "disabled": ["serialization-contract"] } }\n',
       "src/main.ts": [
         "function component<T>(value: T, _context: ClassDecoratorContext): T {",
         "  return value;",

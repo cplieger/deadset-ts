@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { treeFindings } from "../../__test-helpers__/tree-findings.ts";
+import { treeFindings as isolatedTreeFindings } from "../../__test-helpers__/tree-findings.ts";
+
+/** Each finding of a written tree with serialization-contract on, the class these cases read. */
+function treeFindings(files: Readonly<Record<string, string>>): readonly string[] {
+  return isolatedTreeFindings(files, { serialization: true });
+}
 
 describe("a value stored where a serialized type holds unknown", () => {
   it("is serialized at its own static type, through an index, a property and an unknown variable", () => {
@@ -58,9 +63,10 @@ describe("a value stored where a serialized type holds unknown", () => {
       ].join("\n"),
     });
 
-    expect(found.filter((one) => /Aliased|Listed|Keyed|Taken|Picked|Unsent/u.test(one))).toEqual([
-      "DS1301 Unsent.note",
-    ]);
+    // The program serializes, so the open retention holds back the member no walk reaches too.
+    expect(found.filter((one) => /Aliased|Listed|Keyed|Taken|Picked|Unsent/u.test(one))).toEqual(
+      [],
+    );
   });
 
   it("is serialized at its own static type where the slot's type is a supertype of it", () => {
@@ -83,7 +89,7 @@ describe("a value stored where a serialized type holds unknown", () => {
     expect(found.filter((one) => /Derived|Other/u.test(one))).toEqual([]);
   });
 
-  it("is not serialized where the container holding it at its own type is never serialized", () => {
+  it("is held back by the open retention where the container goes to Object.keys", () => {
     const found = treeFindings({
       "main.ts": [
         "interface Kept { note: string }",
@@ -96,7 +102,8 @@ describe("a value stored where a serialized type holds unknown", () => {
       ].join("\n"),
     });
 
-    expect(found.filter((one) => one.includes("Kept."))).toEqual(["DS1301 Kept.note"]);
+    // Object.keys reads the container's members by name, so the open retention holds them back.
+    expect(found.filter((one) => one.includes("Kept."))).toEqual([]);
   });
 
   it("is handed to the declaring code where the unknown property's type is a dependency's", () => {
