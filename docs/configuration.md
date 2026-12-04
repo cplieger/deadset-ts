@@ -34,7 +34,8 @@ deadset-ts reads up to three JSON documents. A command-line option wins over `de
 | `reporters.formats` | `["text"]` | The renderings `analyze` writes beside the report |
 | `reporters.sort` | `position` | `position` for path, line and column order, or `size` for deletable lines |
 | `reporters.cascade` | `roots` | `roots` lists the root members of a dead group with a count, `full` lists every member |
-| `reporters.max_findings` | `0` | The most findings a rendering prints. `0` prints every finding |
+| `reporters.max_findings` | `0` | The most findings a rendering prints. `0` prints every finding. A positive count turns off the published-API ceiling, so the report selects and answers its findings as it would without it |
+| `reporters.finite` | `false` | Set by deadset when it limits the merged report. While it is `true`, the published-API ceiling does not apply |
 | `reporters.fail_on` | `deny` | The lowest severity that fails the run: `allow`, `warn` or `deny` |
 | `ts.test_files` | `["**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "**/*.test-d.{ts,tsx,mts,cts}", "**/*.spec-d.{ts,tsx,mts,cts}", "**/*.spec.*", "**/__tests__/**", "**/__mocks__/**", "**/test-d/**"]` | Globs naming the test files. An entry longer than 1,024 characters, or whose brace lists expand it to more than 256 globs, is a usage error (exit code 2) |
 | `ts.entry_files` | `[]` | Globs naming files whose exports are roots, beside the entry points the manifest names. An entry longer than 1,024 characters, or whose brace lists expand it to more than 256 globs, is a usage error (exit code 2) |

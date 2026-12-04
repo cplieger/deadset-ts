@@ -74,17 +74,19 @@ export function componentConfidenceOf(finding: CompletedFinding): Confidence {
 
 /**
  * The findings with every finding of a dead component capped by the lowest confidence
- * among the component's root members, so the minimum confidence reports or withholds a
- * component whole but for the findings test-used code lowers on their own.
+ * among the component's root members, and the findings `seeds` marks in order, so the
+ * minimum confidence reports or withholds a component whole but for the findings test-used
+ * code lowers on their own.
  */
 export function coherent(
   findings: readonly CompletedFinding[],
   dead: ReadonlySet<string>,
+  seeds: readonly boolean[] = [],
 ): readonly CompletedFinding[] {
   const lowest = new Map<string, Confidence>();
-  for (const finding of findings) {
+  for (const [at, finding] of findings.entries()) {
     const { id, root } = finding.component;
-    if (root && dead.has(id)) {
+    if ((root || seeds[at] === true) && dead.has(id)) {
       const held = lowest.get(id);
       const own = componentConfidenceOf(finding);
       lowest.set(id, held === undefined ? own : capped(held, own));
@@ -110,16 +112,21 @@ export function coherent(
  * one consumer, `certain` when every distinct declared consumer loaded, `probable` when exactly
  * one did not and `possible` otherwise; `possible` for an open or empty set, which a consumer
  * the scope does not declare may extend. A declared consumer the run does not record as loaded
- * counts as one that did not load.
+ * counts as one that did not load. It stops at the second distinct one.
  */
 export function publishedCeiling(input: EmitterInput): Confidence {
   const { declared, loaded } = input.boundary.consumers;
-  const distinct = new Set(declared);
-  if (!input.config.consumers.complete || distinct.size === 0) {
+  if (!input.config.consumers.complete || declared.length === 0) {
     return "possible";
   }
-  const failed = [...distinct].filter((id) => !loaded.includes(id)).length;
-  return failed === 0 ? "certain" : failed === 1 ? "probable" : "possible";
+  const held = new Set(loaded);
+  const missed = new Set<string>();
+  for (const id of declared) {
+    if (!held.has(id) && missed.add(id).size === 2) {
+      return "possible";
+    }
+  }
+  return missed.size === 1 ? "probable" : "certain";
 }
 
 /**
@@ -149,8 +156,9 @@ export function cappedPublished(
 
 /**
  * The findings capped by the published-API ceiling and then by the component cap, in the order
- * grammar/analysis/confidence.md (confidence.30) gives, so the component cap carries the ceiling
- * to every finding of a capped root's dead component.
+ * grammar/analysis/confidence.md (confidence.30) gives. Each finding the ceiling lowers seeds its
+ * component's cap, root or not, so the component cap carries the ceiling to every finding of its
+ * dead component.
  */
 export function cappedInOrder(
   findings: readonly CompletedFinding[],
@@ -158,5 +166,11 @@ export function cappedInOrder(
   ceiling: Confidence,
   dead: ReadonlySet<string>,
 ): readonly CompletedFinding[] {
-  return coherent(cappedPublished(findings, published, ceiling), dead);
+  const ceiled = cappedPublished(findings, published, ceiling);
+  const seeds = ceiled.map(
+    (finding, at) =>
+      findings[at] !== undefined &&
+      componentConfidenceOf(finding) !== componentConfidenceOf(findings[at]),
+  );
+  return coherent(ceiled, dead, seeds);
 }

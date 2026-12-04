@@ -275,6 +275,13 @@ export const SETTINGS: readonly SettingRow[] = [
     value: { type: "integer", minimum: 0, maximum: 9007199254740991 },
   },
   {
+    key: "reporters.finite",
+    role: "setting",
+    read: true,
+    default: false,
+    value: { type: "boolean" },
+  },
+  {
     key: "reporters.fail_on",
     role: "setting",
     read: true,
@@ -756,6 +763,7 @@ export interface ResolvedConfig {
     readonly sort: "position" | "size";
     readonly cascade: "roots" | "full";
     readonly max_findings: number;
+    readonly finite: boolean;
     readonly fail_on: "allow" | "warn" | "deny";
   };
   readonly ts: {
@@ -827,6 +835,7 @@ export interface PartialConfig {
     readonly sort: "position" | "size";
     readonly cascade: "roots" | "full";
     readonly max_findings: number;
+    readonly finite: boolean;
     readonly fail_on: "allow" | "warn" | "deny";
   };
   readonly ts: {

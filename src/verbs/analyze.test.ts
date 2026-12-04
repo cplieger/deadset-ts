@@ -2086,3 +2086,99 @@ describe("a suppression an earlier analyzer wrote for an open consumer set's unu
     LOAD_TIMEOUT,
   );
 });
+
+describe("the published-API ceiling where a later stage reads the findings", () => {
+  /** A library whose unused export resume sorts before the unused helper, under an open set. */
+  function openLibrary(
+    repository: Readonly<Record<string, unknown>>,
+    edges?: Readonly<Record<string, unknown>>,
+  ): string {
+    const manifest = (name: string, more: Readonly<Record<string, unknown>> = {}): string =>
+      `${JSON.stringify({ name, version: "0.0.0", private: true, type: "module", ...more })}\n`;
+    return project({
+      "target/package.json": manifest("@example/target", { exports: { ".": "./index.ts" } }),
+      "target/tsconfig.json": TSCONFIG,
+      "target/index.ts":
+        "export function resume(): void {}\n\nexport function used(): number {\n  return 1;\n}\n\nfunction helper(): number {\n  return 2;\n}\n",
+      "target/deadset.json": `${JSON.stringify({ target: { kind: "library" }, ...repository })}\n`,
+      ...(edges === undefined ? {} : { "target/deadset-edges.json": `${JSON.stringify(edges)}\n` }),
+      "consumer/package.json": manifest("@example/consumer"),
+      "consumer/tsconfig.json": TSCONFIG,
+      "consumer/main.ts":
+        'import { used } from "../target/index.js";\n\nif (used() === 0) {\n  throw new Error("zero");\n}\n',
+      "scope.json": `${JSON.stringify({
+        target: { id: "@example/target", role: "target", path: "target" },
+        consumers: [{ id: "@example/consumer", role: "consumer", path: "consumer" }],
+      })}\n`,
+    });
+  }
+  const scoped = (tree: string, args: readonly string[] = []): Analyzed =>
+    analyze(
+      join(tree, "target"),
+      [
+        `--scope=${join(tree, "scope.json")}`,
+        `--config=${join(tree, "target", "deadset.json")}`,
+        ...args,
+      ],
+      tree,
+    );
+  const named = (run: Analyzed): string[] =>
+    findingsOf(run).map((one) => {
+      const symbol = one["symbol"] as { name: string };
+      return `${String(one["code"])} ${symbol.name} ${String(one["confidence"])}`;
+    });
+
+  // deadset-ts 8.0.0-dev.32 prints DS1001 on resume at certain and omits helper.
+  for (const [label, reporters, want, omitted] of [
+    ["max_findings 1", { max_findings: 1 }, ["DS1001 resume certain"], 1],
+    ["reporters.finite", { finite: true }, ["DS1001 resume certain", "DS1002 helper certain"], 0],
+  ] as const) {
+    it(
+      `selects and answers a finite report as without the ceiling, under ${label}`,
+      () => {
+        const got = scoped(openLibrary({ reporters }));
+
+        expect(got.code).toBe(1);
+        expect(named(got)).toEqual(want);
+        expect(reportOf(got)["totals"]).toMatchObject({
+          omitted,
+          findings: 2,
+          withheld: { certain: 0, probable: 0, possible: 0 },
+        });
+      },
+      LOAD_TIMEOUT,
+    );
+  }
+
+  for (const minimum of ["possible", "probable"] as const) {
+    it(
+      `leaves the pending finding of a declared edge's endpoint at its own confidence at ${minimum}`,
+      () => {
+        const got = scoped(
+          openLibrary(
+            { analysis: { min_confidence: minimum } },
+            {
+              description: "resume is called by the Go side.",
+              edges: {
+                "wire/resume": {
+                  because: "generated",
+                  provides: "go://example.com/server#Resume",
+                  used_by: "ts://@example/target/index.ts#resume",
+                },
+              },
+            },
+          ),
+        );
+
+        expect(named(got)).toEqual(["DS1002 helper certain"]);
+        expect(
+          (reportOf(got)["edge_evaluations"] as Record<string, unknown>[]).map((one) => {
+            const finding = one["finding"] as Record<string, unknown> | undefined;
+            return `${String(one["edge"])} ${String(one["state"])} ${String(finding?.["confidence"])}`;
+          }),
+        ).toEqual(["wire/resume dead certain"]);
+      },
+      LOAD_TIMEOUT,
+    );
+  }
+});

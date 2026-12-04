@@ -141,6 +141,7 @@ describe("a capped root of a dead component under the default minimum", () => {
   const dead = new Set(["deadset-ts/c-0001"]);
   const input = {
     config: { analysis: { min_confidence: "probable" }, severity: {} },
+    swept: { opened: new Set<string>() },
   } as unknown as EmitterInput;
 
   it("carries the ceiling to the member, so the minimum withholds the component whole and counts none at certain", () => {
@@ -157,5 +158,37 @@ describe("a capped root of a dead component under the default minimum", () => {
     const late = cappedPublished(coherent(findings, dead), published, "possible");
 
     expect(withheldOf(input, late).certain).toBe(1);
+  });
+});
+
+describe("a capped unused export that is no root of its dead component", () => {
+  // The root spare, which nothing calls, the published method kept only spare calls, and
+  // the field only kept reads.
+  const member = (code: string, root: boolean) =>
+    ({
+      code,
+      severity: "deny",
+      confidence: "certain",
+      componentConfidence: "certain",
+      reachabilityClass: "certain",
+      component: { id: "deadset-ts/c-0001", root },
+    }) as unknown as CompletedFinding;
+  const findings = [member("DS1002", true), member("DS1001", false), member("DS1003", false)];
+  const dead = new Set(["deadset-ts/c-0001"]);
+
+  it("lowers its whole component through the component cap", () => {
+    const got = cappedInOrder(findings, [false, true, false], "possible", dead);
+
+    expect(got.map((one) => [one.code, one.confidence])).toEqual([
+      ["DS1002", "possible"],
+      ["DS1001", "possible"],
+      ["DS1003", "possible"],
+    ]);
+  });
+
+  it("seeds nothing where the ceiling lowers nothing", () => {
+    const got = cappedInOrder(findings, [false, true, false], "certain", dead);
+
+    expect(got.map((one) => one.confidence)).toEqual(["certain", "certain", "certain"]);
   });
 });

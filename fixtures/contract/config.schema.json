@@ -75,7 +75,7 @@
           "x-delivered": []
         },
         "min_confidence": {
-          "description": "The lowest reachability class a finding must reach to be reported. probable, the default, omits the findings about a library's published API, a member of a type the published API names included, when the run holds no consumer information, and the other findings grammar/analysis/confidence.md places at possible, and reports every other finding; possible reports every finding; certain reports only findings whose every caller is in the analyzed graph. The dial is the one place a library's published API is withheld: no kind carries a default that depends on the target kind. When the minimum withholds a root finding, it withholds with it every finding whose component.id names the root's component, whatever confidence those findings carry: every other root member of the component, the other root members of the root's own cycle among them, and every symbol that falls with a root, which is dead only through it. A root finding withheld only because production code only tests use lowers it, as grammar/analysis/confidence.md \"Confidence\" states, withholds itself alone.",
+          "description": "The lowest reachability class a finding must reach to be reported. probable, the default, omits the findings about a library's published API, a member of a type the published API names included, when the run holds no consumer information, the unused-export findings about it when the consumer set is not declared complete, which the published-API ceiling of grammar/analysis/confidence.md places at possible, and the other findings grammar/analysis/confidence.md places at possible, and reports every other finding; possible reports every finding; certain reports only findings whose every caller is in the analyzed graph. The dial is the one place a library's published API is withheld: no kind carries a default that depends on the target kind. When the minimum withholds a root finding, it withholds with it every finding whose component.id names the root's component, whatever confidence those findings carry: every other root member of the component, the other root members of the root's own cycle among them, and every symbol that falls with a root, which is dead only through it. A root finding withheld only because production code only tests use lowers it, as grammar/analysis/confidence.md \"Confidence\" states, withholds itself alone.",
           "type": "string",
           "enum": ["certain", "probable", "possible"],
           "default": "probable",
@@ -233,7 +233,7 @@
       "x-delivered": ["go", "ts"],
       "properties": {
         "complete": {
-          "description": "Declares that every consumer of the target's published API is declared. While this holds and every declared consumer loads, the published packages are closed world and the too-visible kinds report on them. The default is false.",
+          "description": "Declares that every consumer of the target's published API is declared. While this holds and every declared consumer loads, the published packages are closed world and the too-visible kinds report on them. It also gates the published-API ceiling of grammar/analysis/confidence.md: while it is false, an unused-export finding about the published API is at most possible. The default is false.",
           "type": "boolean",
           "default": false,
           "x-owner": "analyzer",
@@ -344,6 +344,13 @@
           "default": 0,
           "x-owner": "product",
           "x-delivered": []
+        },
+        "finite": {
+          "description": "Whether the rendering the run writes keeps a positive max_findings. deadset sets it to true for every analyzer it runs when its own max_findings is positive, because it applies that maximum to the merged report alone. While it is true, and wherever an analyzer's own max_findings is positive, the published-API ceiling of grammar/analysis/confidence.md does not apply, so a finite report selects and answers its findings as it would without the ceiling. The default is false.",
+          "type": "boolean",
+          "default": false,
+          "x-owner": "product",
+          "x-delivered": ["go", "ts"]
         },
         "fail_on": {
           "description": "The lowest severity at which a finding fails the run: deny, the default, fails only on a deny finding; warn fails on a warn or deny finding; allow fails on the same findings as warn, because a finding at allow is withheld. The committed form of the invocation's fail-on option, which outranks it.",

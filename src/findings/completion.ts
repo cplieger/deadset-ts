@@ -180,5 +180,26 @@ export function completed(
           : { ...finding.details, removesLastUseOf: lastUses },
     };
   });
-  return cappedInOrder(done, published, publishedCeiling(input), placement.dead);
+  // A finite report takes no published-API ceiling, and neither does a finding of a dead
+  // component holding an endpoint of a declared edge, which the merge resolves against the
+  // other language's side (confidence.36).
+  const { reporters } = input.config;
+  if (reporters.max_findings > 0 || reporters.finite) {
+    return cappedInOrder(done, [], "certain", placement.dead);
+  }
+  const endpoints = new Set(input.boundary.edges.map((side) => side.symbol));
+  const bearing = new Set(
+    union.symbols.flatMap((symbol) => {
+      const held = symbol.kind === "file" || !endpoints.has(symbol.ref);
+      const component = held ? undefined : placement.componentOf(symbol.id);
+      return component === undefined ? [] : [component.id];
+    }),
+  );
+  const ceiled = done.map(
+    (finding, at) =>
+      published[at] === true &&
+      !endpoints.has(finding.symbol.ref) &&
+      !bearing.has(finding.component.id),
+  );
+  return cappedInOrder(done, ceiled, publishedCeiling(input), placement.dead);
 }
