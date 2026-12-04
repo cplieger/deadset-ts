@@ -9,6 +9,7 @@ import type { InventorySymbol } from "../inventory.ts";
 import { byPosition } from "../position.ts";
 import type { Reference } from "../references.ts";
 import type { Root } from "../roots/root-set.ts";
+import { SIDECARS, type ExportNames } from "./sidecars.ts";
 
 /** What the passes answered for one configuration of the run. */
 export interface Configured {
@@ -35,18 +36,12 @@ export interface Configured {
   readonly referenceOnly?: readonly string[] | undefined;
   /** Each declaration's dependents, by id, as the configuration's inventory states them. */
   readonly dependents?: ReadonlyMap<string, readonly string[]> | undefined;
+  /**
+   * The export names of each file the configuration holds beside a declaration file or a
+   * source module it types, by path.
+   */
+  readonly sidecars?: ReadonlyMap<string, ExportNames> | undefined;
 }
-
-/**
- * Each declaration file's extension, with the extension of the source module it types when
- * it is written beside one: the compiler resolves an import of `x.mjs` to `x.d.mts` where
- * both exist, while the runtime loads `x.mjs` (references-ts.45).
- */
-const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
-  [".d.mts", ".mjs"],
-  [".d.cts", ".cjs"],
-  [".d.ts", ".js"],
-];
 
 /** The fragment of a reference, `#` and what follows, which names a declaration inside its module. */
 function fragmentOf(ref: string): string {
@@ -55,41 +50,105 @@ function fragmentOf(ref: string): string {
 
 /**
  * Every declaration of a declaration file written beside a source module the run judges,
- * by id, with the id of the source module's declaration of the same fragment, or the
- * declaration's own id where the source declares none. A use of the declaration file is a
- * use of the source module it types, so each reference and root naming one of these names
- * its source declaration instead. The declaration file's own declarations are the source
- * module's type surface and are judged by none: a reference one makes enters as a
- * consumer's does, holding live what it names.
+ * by id, with the id of the source module's declaration it types. A use of the declaration
+ * file is a use of the source module, so each reference and root naming one of these names
+ * its source declaration instead, and a reference one makes is made by that source
+ * declaration. An export maps to the source module's export of the same export name, the
+ * alias that exports it to the head of the source's chain and the declaration it names to
+ * the declaration the source's chain ends at; a declaration below one that maps rebases its
+ * fragment onto that declaration's. A declaration matched by neither maps to the source's
+ * declaration of the same fragment, or to the source module itself where it declares none.
  */
-function typedSources(symbols: readonly InventorySymbol[]): ReadonlyMap<string, string> {
-  const files = new Set(
-    symbols.filter((symbol) => symbol.kind === "file").map((symbol) => symbol.position.path),
+function typedSources(
+  symbols: readonly InventorySymbol[],
+  exports: ReadonlyMap<string, ExportNames>,
+): ReadonlyMap<string, string> {
+  const files = new Map(
+    symbols
+      .filter((symbol) => symbol.kind === "file")
+      .map((symbol) => [symbol.position.path, symbol]),
   );
-  const sourceOf = new Map<string, string>();
-  for (const path of files) {
+  /** Each declaration file beside a source module, by path, with that module's file symbol. */
+  const sourceOf = new Map<string, InventorySymbol>();
+  for (const path of files.keys()) {
     for (const [declaration, source] of SIDECARS) {
-      const module = `${path.slice(0, path.length - declaration.length)}${source}`;
-      if (path.endsWith(declaration) && files.has(module)) {
+      const module = files.get(`${path.slice(0, path.length - declaration.length)}${source}`);
+      if (path.endsWith(declaration) && module !== undefined) {
         sourceOf.set(path, module);
       }
     }
   }
-  const sources = new Set(sourceOf.values());
-  const byFragment = new Map<string, string>();
-  for (const symbol of symbols) {
-    if (sources.has(symbol.position.path)) {
-      byFragment.set(`${symbol.position.path}\u0000${fragmentOf(symbol.ref)}`, symbol.id);
+  if (sourceOf.size === 0) {
+    return new Map();
+  }
+  const byId = new Map(symbols.map((symbol) => [symbol.id, symbol]));
+  const byFragment = new Map(
+    symbols.map((symbol) => [`${symbol.position.path}\u0000${fragmentOf(symbol.ref)}`, symbol.id]),
+  );
+  const typed = new Map<string, string>();
+  /** The declarations of a declaration file mapped by export name, to their source declarations. */
+  const rebased = new Map<string, InventorySymbol>();
+  for (const [path, source] of sourceOf) {
+    const typing = exports.get(path);
+    const typedBy = exports.get(source.position.path);
+    if (typing === undefined || typedBy === undefined) {
+      continue;
+    }
+    for (const [name, ids] of typing) {
+      const targets = (typedBy.get(name) ?? []).flatMap((id) => byId.get(id) ?? []);
+      const head = targets[0];
+      if (head === undefined) {
+        continue;
+      }
+      const declared = targets.findLast((target) => target.kind !== "export-alias") ?? head;
+      for (const id of ids) {
+        const symbol = byId.get(id);
+        if (symbol?.position.path !== path || typed.has(id)) {
+          continue;
+        }
+        if (symbol.kind === "export-alias") {
+          typed.set(id, head.id);
+        } else {
+          typed.set(id, declared.id);
+          rebased.set(id, declared);
+        }
+      }
     }
   }
-  const typed = new Map<string, string>();
   for (const symbol of symbols) {
     const source = sourceOf.get(symbol.position.path);
-    if (source !== undefined) {
-      typed.set(symbol.id, byFragment.get(`${source}\u0000${fragmentOf(symbol.ref)}`) ?? symbol.id);
+    if (source === undefined || typed.has(symbol.id)) {
+      continue;
     }
+    typed.set(
+      symbol.id,
+      below(symbol, byId, rebased, byFragment) ??
+        byFragment.get(`${source.position.path}\u0000${fragmentOf(symbol.ref)}`) ??
+        source.id,
+    );
   }
   return typed;
+}
+
+/**
+ * The source declaration one declaration of a declaration file names when a container of
+ * it maps by export name: the container's source declaration's fragment with the rest of
+ * the declaration's fragment after it, where the source declares that.
+ */
+function below(
+  symbol: InventorySymbol,
+  byId: ReadonlyMap<string, InventorySymbol>,
+  rebased: ReadonlyMap<string, InventorySymbol>,
+  byFragment: ReadonlyMap<string, string>,
+): string | undefined {
+  for (let at = byId.get(symbol.parent); at !== undefined; at = byId.get(at.parent)) {
+    const target = rebased.get(at.id);
+    if (target !== undefined) {
+      const rest = fragmentOf(symbol.ref).slice(fragmentOf(at.ref).length);
+      return byFragment.get(`${target.position.path}\u0000${fragmentOf(target.ref)}${rest}`);
+    }
+  }
+  return undefined;
 }
 
 /** The run's configurations, indexed for the sweep. */
@@ -198,10 +257,15 @@ export function matrixOf(per: readonly Configured[]): Matrix {
   for (const id of judged) {
     unjudged.delete(id);
   }
-  const typed = typedSources(symbols);
-  for (const id of typed.keys()) {
-    unjudged.add(id);
+  const exports = new Map<string, ExportNames>();
+  for (const one of per) {
+    for (const [path, names] of one.sidecars ?? []) {
+      if (!exports.has(path)) {
+        exports.set(path, names);
+      }
+    }
   }
+  const typed = typedSources(symbols, exports);
   const kept = symbols.filter((symbol) => !typed.has(symbol.id));
   kept.sort((a, b) => byPosition(a.position, b.position));
   const named = (id: string): string => typed.get(id) ?? id;
@@ -212,7 +276,9 @@ export function matrixOf(per: readonly Configured[]): Matrix {
     union: graphOf(
       kept,
       references.map((reference) =>
-        typed.has(reference.to) ? { ...reference, to: named(reference.to) } : reference,
+        typed.has(reference.to) || typed.has(reference.from)
+          ? { ...reference, from: named(reference.from), to: named(reference.to) }
+          : reference,
       ),
       per.flatMap((one) => one.roots).map((root) => ({ ...root, id: named(root.id) })),
       [...new Set(per.flatMap((one) => one.testFiles))],
