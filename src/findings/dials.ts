@@ -79,9 +79,15 @@ const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
  * declaration file it judges that types it, matched by the finding's file: the analysis
  * sees the uses of the module through the declaration file, so the dials read every such
  * finding as one at `allow` and the sweep, its components and its confidences stay the
- * run's (references-ts.45).
+ * run's (references-ts.45). A dead component that holds a side of a declared
+ * cross-language edge is read as the run finds it, every finding of it included: a side
+ * the dials withheld would be evaluated `live`, and the merge would no longer drop the
+ * component when the other language uses that side.
  */
-function typedBy(input: EmitterInput): (finding: CompletedFinding) => boolean {
+function typedBy(
+  input: EmitterInput,
+  findings: readonly CompletedFinding[],
+): (finding: CompletedFinding) => boolean {
   const files = new Set(
     input.swept.matrix.union.symbols
       .filter((symbol) => symbol.kind === "file")
@@ -99,7 +105,13 @@ function typedBy(input: EmitterInput): (finding: CompletedFinding) => boolean {
   if (typed.size === 0) {
     return () => false;
   }
-  return (finding) => typed.has(finding.position.path);
+  const sides = new Set(input.boundary.edges.map((side) => side.symbol));
+  const edged = new Set(
+    findings
+      .filter((finding) => sides.has(finding.symbol.ref))
+      .map((finding) => finding.component.id),
+  );
+  return (finding) => typed.has(finding.position.path) && !edged.has(finding.component.id);
 }
 
 /**
@@ -115,7 +127,7 @@ function dialsOf(
 ): Dials<CompletedFinding> {
   const minConfidence = input.config.analysis.min_confidence;
   const opened = openedBy(input);
-  const typed = typedBy(input);
+  const typed = typedBy(input, findings);
   const held = (finding: CompletedFinding): boolean => opened(finding) || typed(finding);
   const own = (finding: CompletedFinding): boolean =>
     held(finding) || dialed(finding, minConfidence);

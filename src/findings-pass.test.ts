@@ -854,3 +854,57 @@ describe("a suppression of a declaration no finding is reported about", () => {
     ]);
   });
 });
+
+describe("a dead component holding a declared edge's side in a source module a declaration file types", () => {
+  it("keeps the side's dead evaluation and every finding of the component", () => {
+    const root = writeProject({
+      "package.json": JSON.stringify({ name: "@example/app", private: true }),
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: {
+          allowJs: true,
+          noEmit: true,
+          moduleDetection: "legacy",
+          target: "es2022",
+        },
+        files: ["bridge.js", "bridge.d.ts", "peer.js"],
+      }),
+      "bridge.js": "function dispatch() {\n  return helper();\n}\n",
+      "bridge.d.ts": "export {};\n",
+      "peer.js":
+        "function idle() {\n  return dispatch();\n}\n\nfunction helper() {\n  return 7;\n}\n",
+      "deadset-edges.json": JSON.stringify({
+        description: "The Go host calls the script function dispatch by name.",
+        edges: {
+          "host/dispatch": {
+            provides: "ts://@example/app/bridge.js#dispatch",
+            used_by: "go://example.com/app/host#Caller",
+          },
+        },
+      }),
+    });
+    scratch.push(root);
+    const { result } = passOver(
+      root,
+      JSON.stringify({
+        target: { kind: "application" },
+        analysis: { min_confidence: "possible" },
+        ts: { entry_files: ["bridge.js", "peer.js"] },
+      }),
+    );
+
+    expect(
+      result.edgeEvaluations.map(
+        (one) => `${one.edge} ${one.side} ${one.state} ${one.finding?.symbol.name ?? ""}`,
+      ),
+    ).toEqual(["host/dispatch provides dead dispatch"]);
+    const component = result.edgeEvaluations[0]?.finding?.component.id;
+    expect(
+      result.findings
+        .filter((finding) => finding.position.path !== "bridge.d.ts")
+        .map(
+          (finding) =>
+            `${finding.code} ${finding.symbol.name} ${finding.component.id === component ? "same" : "other"}`,
+        ),
+    ).toEqual(["DS1002 idle same", "DS1002 helper same"]);
+  });
+});

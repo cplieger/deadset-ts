@@ -2,7 +2,7 @@
   "corpus_version": "7.0.0",
   "product": { "name": "deadset-ts", "version": "0.1.0", "language": "ts" },
   "result": "pass",
-  "totals": { "fixtures": 432, "pass": 431, "gap": 0, "fail": 0, "pending": 1 },
+  "totals": { "fixtures": 433, "pass": 432, "gap": 0, "fail": 0, "pending": 1 },
   "fixtures": [
     {
       "fixture": "abstract-member-through-this",
@@ -2822,6 +2822,46 @@
         { "symbol": "undeclared", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "view", "result": "pass", "actual": { "report": "none" } },
         { "symbol": "views", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "declaration-file-beside-an-edge-side",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "declarations",
+          "result": "pass",
+          "actual": {
+            "report": "DS1602",
+            "symbol_kind": "file",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          }
+        },
+        { "symbol": "dispatch", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "helper",
+          "result": "pass",
+          "actual": {
+            "report": "DS1002",
+            "symbol_kind": "function",
+            "confidence": "probable",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "idle",
+          "result": "pass",
+          "actual": {
+            "report": "DS1002",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        }
       ],
       "unexpected": []
     },
