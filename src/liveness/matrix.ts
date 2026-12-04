@@ -37,6 +37,61 @@ export interface Configured {
   readonly dependents?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
+/**
+ * Each declaration file's extension, with the extension of the source module it types when
+ * it is written beside one: the compiler resolves an import of `x.mjs` to `x.d.mts` where
+ * both exist, while the runtime loads `x.mjs` (references-ts.45).
+ */
+const SIDECARS: readonly (readonly [declaration: string, source: string])[] = [
+  [".d.mts", ".mjs"],
+  [".d.cts", ".cjs"],
+  [".d.ts", ".js"],
+];
+
+/** The fragment of a reference, `#` and what follows, which names a declaration inside its module. */
+function fragmentOf(ref: string): string {
+  return ref.slice(ref.indexOf("#"));
+}
+
+/**
+ * Every declaration of a declaration file written beside a source module the run judges,
+ * by id, with the id of the source module's declaration of the same fragment, or the
+ * declaration's own id where the source declares none. A use of the declaration file is a
+ * use of the source module it types, so each reference and root naming one of these names
+ * its source declaration instead. The declaration file's own declarations are the source
+ * module's type surface and are judged by none: a reference one makes enters as a
+ * consumer's does, holding live what it names.
+ */
+function typedSources(symbols: readonly InventorySymbol[]): ReadonlyMap<string, string> {
+  const files = new Set(
+    symbols.filter((symbol) => symbol.kind === "file").map((symbol) => symbol.position.path),
+  );
+  const sourceOf = new Map<string, string>();
+  for (const path of files) {
+    for (const [declaration, source] of SIDECARS) {
+      const module = `${path.slice(0, path.length - declaration.length)}${source}`;
+      if (path.endsWith(declaration) && files.has(module)) {
+        sourceOf.set(path, module);
+      }
+    }
+  }
+  const sources = new Set(sourceOf.values());
+  const byFragment = new Map<string, string>();
+  for (const symbol of symbols) {
+    if (sources.has(symbol.position.path)) {
+      byFragment.set(`${symbol.position.path}\u0000${fragmentOf(symbol.ref)}`, symbol.id);
+    }
+  }
+  const typed = new Map<string, string>();
+  for (const symbol of symbols) {
+    const source = sourceOf.get(symbol.position.path);
+    if (source !== undefined) {
+      typed.set(symbol.id, byFragment.get(`${source}\u0000${fragmentOf(symbol.ref)}`) ?? symbol.id);
+    }
+  }
+  return typed;
+}
+
 /** The run's configurations, indexed for the sweep. */
 export interface Matrix {
   /** The configurations, in the run's order. */
@@ -143,15 +198,23 @@ export function matrixOf(per: readonly Configured[]): Matrix {
   for (const id of judged) {
     unjudged.delete(id);
   }
-  symbols.sort((a, b) => byPosition(a.position, b.position));
+  const typed = typedSources(symbols);
+  for (const id of typed.keys()) {
+    unjudged.add(id);
+  }
+  const kept = symbols.filter((symbol) => !typed.has(symbol.id));
+  kept.sort((a, b) => byPosition(a.position, b.position));
+  const named = (id: string): string => typed.get(id) ?? id;
   const testUsed = new Set(per.flatMap((one) => one.testUsedFiles ?? []));
 
   return {
     configurations: per.map((one) => one.configuration),
     union: graphOf(
-      symbols,
-      references,
-      per.flatMap((one) => one.roots),
+      kept,
+      references.map((reference) =>
+        typed.has(reference.to) ? { ...reference, to: named(reference.to) } : reference,
+      ),
+      per.flatMap((one) => one.roots).map((root) => ({ ...root, id: named(root.id) })),
       [...new Set(per.flatMap((one) => one.testFiles))],
       [...new Set(per.flatMap((one) => one.supportFiles ?? []))],
       new Set(per.flatMap((one) => [...(one.ambient ?? [])])),
@@ -160,13 +223,15 @@ export function matrixOf(per: readonly Configured[]): Matrix {
         configurations: makers,
         testRoots: [
           ...new Map(
-            per.flatMap((one) => one.testRoots ?? []).map((root) => [root.id, root]),
+            per
+              .flatMap((one) => one.testRoots ?? [])
+              .map((root) => [named(root.id), { ...root, id: named(root.id) }]),
           ).values(),
         ],
       },
     ),
-    heldIn: symbols.map((symbol) => holders.get(symbol.id) ?? []),
-    testUsed: symbols.map((symbol) => testUsed.has(symbol.position.path)),
+    heldIn: kept.map((symbol) => holders.get(symbol.id) ?? []),
+    testUsed: kept.map((symbol) => testUsed.has(symbol.position.path)),
     dependents,
   };
 }

@@ -2,7 +2,7 @@
   "corpus_version": "7.0.0",
   "product": { "name": "deadset-ts", "version": "0.1.0", "language": "ts" },
   "result": "pass",
-  "totals": { "fixtures": 427, "pass": 426, "gap": 0, "fail": 0, "pending": 1 },
+  "totals": { "fixtures": 430, "pass": 429, "gap": 0, "fail": 0, "pending": 1 },
   "fixtures": [
     {
       "fixture": "abstract-member-through-this",
@@ -2723,6 +2723,126 @@
           },
           "suppression": { "suppressed": true, "stale": false }
         }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "declaration-file-beside-a-commonjs-module",
+      "result": "pass",
+      "expectations": [
+        {
+          "symbol": "Spare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1201",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "Unused",
+          "result": "pass",
+          "actual": {
+            "report": "DS1201",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "declaredView", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "other",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "otherModule",
+          "result": "pass",
+          "actual": {
+            "report": "DS1602",
+            "symbol_kind": "file",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          }
+        },
+        { "symbol": "view", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "views", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "declaration-file-beside-a-javascript-module",
+      "result": "pass",
+      "expectations": [
+        { "symbol": "Options", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "declaredView", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "spare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "undeclared",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        { "symbol": "view", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "views", "result": "pass", "actual": { "report": "none" } }
+      ],
+      "unexpected": []
+    },
+    {
+      "fixture": "declaration-file-beside-an-esm-module",
+      "result": "pass",
+      "expectations": [
+        { "symbol": "Options", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "declaredSpare", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "declaredView", "result": "pass", "actual": { "report": "none" } },
+        {
+          "symbol": "spare",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        {
+          "symbol": "undeclared",
+          "result": "pass",
+          "actual": {
+            "report": "DS1001",
+            "symbol_kind": "function",
+            "confidence": "certain",
+            "reachability_class": "certain"
+          },
+          "suppression": { "suppressed": true, "stale": false }
+        },
+        { "symbol": "view", "result": "pass", "actual": { "report": "none" } },
+        { "symbol": "views", "result": "pass", "actual": { "report": "none" } }
       ],
       "unexpected": []
     },
