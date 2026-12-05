@@ -35,6 +35,7 @@ import { otherRows, rowReason, writeBaseline, type Recorded } from "../suppressi
 import { baselineRows } from "../suppression/documents.ts";
 import type { UnseenLoad } from "../roots/unseen-loads.ts";
 import type { UnreadInput } from "../load/plan.ts";
+import { refuseUnreportable } from "../load/unreadable-paths.ts";
 import type { UnresolvedSpecifier } from "../load/specifiers.ts";
 
 import { type Verb, type VerbOptions } from "./verb.ts";
@@ -80,7 +81,8 @@ function formatsOf(named: readonly string[], configured: readonly Format[]): rea
 /**
  * One directory of the run below the directory the run was invoked from, as a report names
  * it. A report admits that directory and every path below it and none that climbs out, so a
- * target elsewhere has no spelling a report can carry and fails the run.
+ * target elsewhere has no spelling a report can carry and fails the run, and so does one
+ * whose path holds a character the report's path form refuses.
  */
 function runRelative(invoked: string, path: string): string {
   if (normalizePath(invoked) === normalizePath(path)) {
@@ -93,6 +95,7 @@ function runRelative(invoked: string, path: string): string {
       `a report names its target relative to the directory the run was invoked from, and ${invoked} does not contain ${path}: run from a directory that does`,
     );
   }
+  refuseUnreportable([below]);
   return below;
 }
 

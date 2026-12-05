@@ -208,6 +208,36 @@ describe("a configuration document whose name a report cannot spell", () => {
   );
 });
 
+describe("a target directory whose name a report cannot spell", () => {
+  it(
+    "ends the run as unreportable-path naming the target as the report would, escaped",
+    () => {
+      const parent = tree({});
+      const target = join(parent, "t\u0001");
+      mkdirSync(target);
+      for (const [path, text] of Object.entries(application("caller.ts"))) {
+        mkdirSync(dirname(join(target, path)), { recursive: true });
+        writeFileSync(join(target, path), text);
+      }
+      const host: Host = { ...nodeHost(), workingDirectory: () => parent };
+      const err = new MemoryWriter();
+
+      const code = run(
+        ["analyze", "--target=t\u0001", `--report=${join(parent, "report.json")}`],
+        new MemoryWriter(),
+        err,
+        host,
+      );
+
+      expect(code, err.text).toBe(3);
+      expect(err.text.split("\n").filter((line) => /^(setup|run) failure: /u.test(line))).toEqual([
+        unreportable("t\\u{1}"),
+      ]);
+    },
+    LOAD_TIMEOUT,
+  );
+});
+
 describe("the spelling of an unreportable path", () => {
   it("writes each character in U+0000 to U+001F and U+007F as \\u{H}, uppercase with no leading zero", () => {
     expect(escapePath("a\u0000b\u0009c\u001fd\u007fe")).toBe("a\\u{0}b\\u{9}c\\u{1F}d\\u{7F}e");
