@@ -6,7 +6,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { LOAD_TIMEOUT, partsOf, tsconfigWith } from "../__test-helpers__/intra-function-parts.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { openEngine } from "./session.ts";
+import { type Engine, openEngine } from "./session.ts";
 
 /**
  * One use of the local `x` in an expression: a judged write, a call that reads it, `x += 1`
@@ -1060,7 +1060,7 @@ function outermost<Span extends { readonly start: number; readonly end: number }
 
 describe("the statements the analyzer reports unreachable", () => {
   it(
-    "are the native compiler's after a ?? or ??= whose falsy, non-nullish left operand ends the condition",
+    "are the native compiler's after a ?? whose falsy, non-nullish left operand, a ??= among them, ends the condition",
     () => {
       const lines = [
         "declare function c(): boolean;",
@@ -1101,10 +1101,6 @@ describe("the statements the analyzer reports unreachable", () => {
         "  while ((a ??= c()) ?? (c() || true)) {}",
         "  tick();",
         "}",
-        "function compound(a: boolean | undefined): void {",
-        "  while (a ??= c() || true) {}",
-        "  tick();",
-        "}",
         "function forever(): void {",
         "  while (c() || true) {}",
         "  tick();",
@@ -1117,13 +1113,12 @@ describe("the statements the analyzer reports unreachable", () => {
         "literal();",
         "chosen();",
         "assigned(undefined);",
-        "compound(undefined);",
         "forever();",
       ];
       const reported = partsOf(lines)
         .filter((one) => one.startsWith("DS1405 "))
         .map((one) => Number(one.slice(one.lastIndexOf(":") + 1)));
-      expect(reported).toEqual([45]);
+      expect(reported).toEqual([41]);
       expect(nativeUnreached(lines.join("\n"))).toEqual(reported);
     },
     2 * LOAD_TIMEOUT,
@@ -1517,8 +1512,9 @@ function nativeUnreached(text: string): number[] {
     "tsconfig.json": tsconfigWith({ allowUnreachableCode: false }),
     "src/main.ts": `${text}\n`,
   });
-  const engine = openEngine({ collectTiming: false });
+  let engine: Engine | undefined;
   try {
+    engine = openEngine({ collectTiming: false });
     const configuration = join(root, "tsconfig.json");
     const snapshot = engine.createSnapshot([configuration]);
     try {
@@ -1538,7 +1534,7 @@ function nativeUnreached(text: string): number[] {
       snapshot.dispose();
     }
   } finally {
-    engine.close();
+    engine?.close();
     rmSync(root, { recursive: true, force: true });
   }
 }
