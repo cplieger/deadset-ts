@@ -1,4 +1,4 @@
-import { EXIT_CLEAN, EXIT_FINDINGS } from "../contract/contract.generated.ts";
+import { EXIT_CLEAN } from "../contract/contract.generated.ts";
 import { runRoots, type RunRoot } from "../analysis.ts";
 import { partialNotes } from "../partial.ts";
 import { resolvePath } from "../paths.ts";
@@ -23,9 +23,11 @@ function rootLine(root: RunRoot, several: boolean): string {
 
 /**
  * Writes the root set of the run, one root per line, and then names on the error
- * stream, by its issue kind, every configured root or pattern that named nothing;
- * one such string fails the run, and then where the analysis was partial. The line shape is this command's own rather than a
- * Contract format, so that sort and cut read it.
+ * stream, by its issue kind, every configured root or pattern that named nothing, and
+ * then where the analysis was partial. It exits 0 either way, as the command-line page
+ * lists for this verb: analyze is the verb whose exit code a root that names nothing
+ * fails. The line shape is this command's own rather than a Contract format, so that
+ * sort and cut read it.
  */
 export const printRootsVerb: Verb = ({ out, err, host, inputs, scope, openClient }) => {
   const { config, provenance } = resolve(inputs());
@@ -45,5 +47,5 @@ export const printRootsVerb: Verb = ({ out, err, host, inputs, scope, openClient
   })) {
     diagnose(err, note);
   }
-  return answer.findings.length > 0 ? EXIT_FINDINGS : EXIT_CLEAN;
+  return EXIT_CLEAN;
 };

@@ -3,6 +3,7 @@ import { REPOSITORY_DOCUMENT } from "../config.ts";
 import type { Finding, FindingDetails, SuppressionEntry } from "../finding.ts";
 import { displayName, type InventorySymbol } from "../inventory.ts";
 import type { Position } from "../position.ts";
+import { refuseUnreportable } from "../load/unreadable-paths.ts";
 import { WRITTEN, type Refusal } from "../suppression/records.ts";
 import type { Emitter } from "./emitter.ts";
 
@@ -166,8 +167,14 @@ export function unmatchedRootFindings(
  * nothing. A suppression that matched nothing is a record of the report's stale
  * suppressions, and a stale cross-language edge is the merge's to report.
  */
-export const selfCheck: Emitter = ({ selfCheck: facts, swept }) => [
-  ...refusedSuppressions(facts.refusals, fileRefsOf(swept.matrix.union.symbols)),
-  ...unmatchedRootFindings(facts.unmatchedRoots, facts.rootsDocument),
-  ...unmatchedDeclarationFindings(facts.unmatchedDeclarations),
-];
+export const selfCheck: Emitter = ({ selfCheck: facts, swept }) => {
+  const findings = [
+    ...refusedSuppressions(facts.refusals, fileRefsOf(swept.matrix.union.symbols)),
+    ...unmatchedRootFindings(facts.unmatchedRoots, facts.rootsDocument),
+    ...unmatchedDeclarationFindings(facts.unmatchedDeclarations),
+  ];
+  // A configuration document the invocation names may hold a character no report can spell,
+  // and the report would name it at each finding's position.
+  refuseUnreportable(findings.map((one) => one.position.path));
+  return findings;
+};

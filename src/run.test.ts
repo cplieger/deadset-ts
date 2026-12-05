@@ -978,10 +978,10 @@ describe("print-roots", () => {
     expect(got.err).toBe("");
   });
 
-  it("names each configured root that names nothing by its issue kind and exits 1", () => {
+  it("names each configured root that names nothing by its issue kind and exits 0, as the command-line page lists", () => {
     const got = invoke(["print-roots", `--target=${fixture("projects", "configured-roots")}`]);
 
-    expect(got.code).toBe(1);
+    expect(got.code).toBe(0);
     expect(got.err).toBe(
       "DS9004: roots.patterns names nothing: ts://@example/configured-roots/a/gone.ts#gone\n" +
         "DS9004: roots.patterns names nothing: ts://@example/configured-roots/*#nothing?\n",

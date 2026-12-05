@@ -43,16 +43,14 @@ function holdsUnreportable(path: string): boolean {
 }
 
 /**
- * Ends the run with `unreportable-path` naming every path below the target root that holds
- * a character the report's path form refuses, each escaped, sorted and named once. A path
- * outside the target root is left to the check that names the target it lies outside.
+ * Ends the run with `unreportable-path` naming every report-relative path of `paths` that
+ * holds a character the report's path form refuses, each escaped, sorted and named once.
  */
-export function refuseUnreportablePaths(absoluteRoot: string, paths: Iterable<string>): void {
+export function refuseUnreportable(paths: Iterable<string>): void {
   const named = new Set<string>();
   for (const path of paths) {
-    const below = relativePath(absoluteRoot, path);
-    if (below !== undefined && holdsUnreportable(below)) {
-      named.add(escapePath(below));
+    if (holdsUnreportable(path)) {
+      named.add(escapePath(path));
     }
   }
   if (named.size > 0) {
@@ -61,6 +59,20 @@ export function refuseUnreportablePaths(absoluteRoot: string, paths: Iterable<st
       `a report of the target cannot name ${[...named].sort(bytewise).join(", ")}, since each holds a character in U+0000 to U+001F or U+007F, written here as \\u{H}; rename each such file or directory`,
     );
   }
+}
+
+/**
+ * Ends the run as {@link refuseUnreportable} does over every path of `paths` below the
+ * target root. A path outside the target root is left to the check that names the target it
+ * lies outside.
+ */
+export function refuseUnreportablePaths(absoluteRoot: string, paths: Iterable<string>): void {
+  refuseUnreportable(
+    [...paths].flatMap((path) => {
+      const below = relativePath(absoluteRoot, path);
+      return below === undefined ? [] : [below];
+    }),
+  );
 }
 
 /** The reason one read of `path` failed, or undefined where it succeeds. */

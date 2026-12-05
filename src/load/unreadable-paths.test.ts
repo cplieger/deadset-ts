@@ -161,6 +161,53 @@ describe("a file of the program whose path a report cannot spell", () => {
   );
 });
 
+describe("a configuration document whose name a report cannot spell", () => {
+  it(
+    "ends the run as unreportable-path where a finding would name it, and runs where none would",
+    () => {
+      const document = "c\u0001.json";
+      const root = tree(
+        application("caller.ts", {
+          [document]:
+            '{ "target": { "kind": "application" }, "ts": { "entry_files": ["src/main.ts"] }, "roots": { "patterns": ["ts://@example/app/src/main.ts#nothing"] } }\n',
+          "quiet.json":
+            '{ "target": { "kind": "application" }, "ts": { "entry_files": ["src/main.ts"] } }\n',
+        }),
+      );
+      const host: Host = { ...nodeHost(), workingDirectory: () => root };
+      const err = new MemoryWriter();
+
+      const code = run(
+        ["analyze", "--target=.", `--config=${document}`, `--report=${join(root, "report.json")}`],
+        new MemoryWriter(),
+        err,
+        host,
+      );
+
+      expect(code, err.text).toBe(3);
+      expect(err.text.split("\n").filter((line) => /^(setup|run) failure: /u.test(line))).toEqual([
+        unreportable("c\\u{1}.json"),
+      ]);
+      const quiet = new MemoryWriter();
+      expect(
+        run(
+          [
+            "analyze",
+            "--target=.",
+            "--config=quiet.json",
+            `--report=${join(root, "quiet.report.json")}`,
+          ],
+          new MemoryWriter(),
+          quiet,
+          host,
+        ),
+        quiet.text,
+      ).toBe(0);
+    },
+    LOAD_TIMEOUT,
+  );
+});
+
 describe("the spelling of an unreportable path", () => {
   it("writes each character in U+0000 to U+001F and U+007F as \\u{H}, uppercase with no leading zero", () => {
     expect(escapePath("a\u0000b\u0009c\u001fd\u007fe")).toBe("a\\u{0}b\\u{9}c\\u{1F}d\\u{7F}e");
