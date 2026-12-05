@@ -880,7 +880,7 @@ describe("a write the next write overwrites on every path", () => {
   );
 
   it(
-    "is kept where a falsy left operand of ?? leaves the condition false",
+    "is kept where a falsy left operand of ?? leaves the condition false, as the compiler's flow graph does not",
     () => {
       expect(
         partsOf([

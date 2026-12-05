@@ -1,12 +1,12 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
+import { API } from "@typescript/native-oracle/sync";
 import fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { LOAD_TIMEOUT, partsOf, tsconfigWith } from "../__test-helpers__/intra-function-parts.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
-import { type Engine, openEngine } from "./session.ts";
 
 /**
  * One use of the local `x` in an expression: a judged write, a call that reads it, `x += 1`
@@ -1501,10 +1501,11 @@ describe("the calls the analyzer ends a flow at", () => {
 });
 
 /**
- * The lines the pinned native compiler reports TS7027 at in one file, less a run inside
+ * The lines the oracle native compiler reports TS7027 at in one file, less a run inside
  * another: the oracle where tsc 6 cannot answer, as it binds a falsy left operand of `??` to
  * the right one (microsoft/TypeScript#65402) and its getTypeOfDottedName has no cycle guard
- * and overflows on loop variables whose iterables name each other.
+ * and overflows on loop variables whose iterables name each other. The oracle is a newer
+ * nightly than the bundled compiler, the first with the fix (microsoft/TypeScript#65409).
  */
 function nativeUnreached(text: string): number[] {
   const root = writeProject({
@@ -1512,11 +1513,11 @@ function nativeUnreached(text: string): number[] {
     "tsconfig.json": tsconfigWith({ allowUnreachableCode: false }),
     "src/main.ts": `${text}\n`,
   });
-  let engine: Engine | undefined;
+  let api: API | undefined;
   try {
-    engine = openEngine({ collectTiming: false });
+    api = new API({ collectTiming: false });
     const configuration = join(root, "tsconfig.json");
-    const snapshot = engine.createSnapshot([configuration]);
+    const snapshot = api.createSnapshot({ openProjects: [configuration] });
     try {
       const project = snapshot.getConfiguredProject(configuration);
       expect(project, "the oracle's project opened").toBeDefined();
@@ -1534,8 +1535,11 @@ function nativeUnreached(text: string): number[] {
       snapshot.dispose();
     }
   } finally {
-    engine?.close();
-    rmSync(root, { recursive: true, force: true });
+    try {
+      api?.close();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 }
 

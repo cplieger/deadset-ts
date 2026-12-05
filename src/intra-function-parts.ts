@@ -2217,7 +2217,8 @@ const LITERALS: ReadonlySet<SyntaxKind> = new Set([
  * One walk over an expression with JavaScript's short-circuit. It folds only the values the
  * binder folds (`bindCondition`): an absent part, and a bare `true` or `false` that is the
  * whole condition, an operand of `&&` or `||` or a `?:` condition, seen through `(` and `!`
- * only to a logical operator. A falsy left operand that is not nullish ends the `??`.
+ * only to a logical operator. The binder sends a falsy left operand of `??` to the right;
+ * JavaScript and this walk end the `??` there.
  */
 function evaluationOf(node: Node | undefined): Evaluation {
   if (node === undefined) {
