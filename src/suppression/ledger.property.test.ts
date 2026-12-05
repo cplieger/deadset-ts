@@ -103,7 +103,7 @@ const declarations = fc
   )
   .map(declarationsOf);
 
-const OPEN: Dials = { allows: () => false, withholds: () => false };
+const OPEN: Dials = { allows: () => false, withholds: () => false, withholding: () => "" };
 
 /** The findings the ignore file given withholds over the drawn run. */
 function withheldBy(
@@ -118,7 +118,7 @@ function withheldBy(
   const findings = declared.map((one) => one.finding);
   const ledger = decide(read.records, findings, {
     dials: OPEN,
-    holds: { withholds: () => false, holdsRecord: () => false },
+    holds: { withholds: () => false, holdsRecord: () => false, weaklyHolds: () => false },
     declarationOf: (found) => positionKey(found.position),
   });
   return findings.filter((finding) => ledger.withheld(finding));

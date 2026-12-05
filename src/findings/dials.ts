@@ -13,7 +13,7 @@ import {
 import type { CompletedFinding } from "../finding.ts";
 import { KINDS } from "../kinds.ts";
 import { positionKey } from "../position.ts";
-import type { Dials } from "../suppression/ledger.ts";
+import type { DialWithholding, Dials } from "../suppression/ledger.ts";
 import { componentConfidenceOf } from "./confidence.ts";
 import type { EmitterInput } from "./emitter.ts";
 import { RANK } from "./subjects.ts";
@@ -76,24 +76,36 @@ function dialsOf(
 ): Dials<CompletedFinding> {
   const minConfidence = input.config.analysis.min_confidence;
   const opened = openedBy(input);
-  const own = (finding: CompletedFinding): boolean =>
-    opened(finding) || dialed(finding, minConfidence);
-  const components = new Set(
-    findings
-      .filter(
-        (finding) =>
-          finding.component.root &&
-          (opened(finding) ||
-            dialed({ ...finding, confidence: componentConfidenceOf(finding) }, minConfidence)),
-      )
-      .map((finding) => finding.component.id),
-  );
+  // The severity dial before the minimum: an opened member reads as a finding at `allow`.
+  const why = (finding: CompletedFinding, confidence: Confidence): DialWithholding =>
+    opened(finding) || finding.severity === "allow"
+      ? "severity allow"
+      : dialed({ severity: finding.severity, confidence }, minConfidence)
+        ? "analysis.min_confidence"
+        : "";
+  const components = new Map<string, DialWithholding>();
+  for (const finding of findings) {
+    const root = finding.component.root ? why(finding, componentConfidenceOf(finding)) : "";
+    if (root !== "" && components.get(finding.component.id) !== "severity allow") {
+      components.set(finding.component.id, root);
+    }
+  }
+  const withholding = (finding: CompletedFinding): DialWithholding => {
+    const own = why(finding, finding.confidence);
+    const component = components.get(finding.component.id) ?? "";
+    return own === "severity allow" || component === "severity allow"
+      ? "severity allow"
+      : own === ""
+        ? component
+        : own;
+  };
   return {
     allows: (code) => {
       const row = KINDS.get(code);
       return row !== undefined && severityOf(input, code, row.defaultSeverity) === "allow";
     },
-    withholds: (finding) => own(finding) || components.has(finding.component.id),
+    withholds: (finding) => withholding(finding) !== "",
+    withholding,
   };
 }
 
@@ -112,6 +124,8 @@ export function dialsOver(
     allows: own.allows,
     withholds: (finding) =>
       fromUnmarked.has(finding) ? before.withholds(finding) : own.withholds(finding),
+    withholding: (finding) =>
+      fromUnmarked.has(finding) ? before.withholding(finding) : own.withholding(finding),
   };
 }
 

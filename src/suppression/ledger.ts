@@ -5,7 +5,7 @@
  * stale suppressions a report carries; and the two counts it totals.
  */
 
-import { CODE, REMEDIES, type Subject } from "../contract/contract.generated.ts";
+import { CODE, REMEDIES, type Confidence, type Subject } from "../contract/contract.generated.ts";
 import type { Finding } from "../finding.ts";
 import { FIXED_SEVERITY_CODES } from "../kinds.ts";
 import { positionKey, type Position } from "../position.ts";
@@ -21,6 +21,37 @@ import {
 /** What a record did, as the ledger decides it. */
 type Verdict = "in-effect" | "dormant" | "stale";
 
+/** What a dial withholds a finding by, empty where none does. */
+export type DialWithholding = "" | "severity allow" | "analysis.min_confidence";
+
+/**
+ * What keeps a finding out of the report, as a stale record's message names it: a hold, then
+ * a dial, then the record that matched it, empty where nothing does.
+ */
+export type Withholding =
+  DialWithholding | "a type error" | "an inline directive" | "an ignore entry" | "a baseline row";
+
+/** Every withholding in the order a stale record's message lists them, nothing first. */
+const WITHHOLDINGS: readonly Withholding[] = [
+  "",
+  "a type error",
+  "severity allow",
+  "analysis.min_confidence",
+  "an inline directive",
+  "an ignore entry",
+  "a baseline row",
+];
+
+/** The withholding of a finding a record of each mechanism matched. */
+const WITHHELD_BY: Readonly<Record<Mechanism, Withholding>> = {
+  inline: "an inline directive",
+  ignore: "an ignore entry",
+  baseline: "a baseline row",
+};
+
+/** The confidences from the most to the least certain. */
+const CONFIDENCES: readonly Confidence[] = ["certain", "probable", "possible"];
+
 /**
  * The configuration's dials, as the ledger reads them. Each decides whether a run reports
  * a finding rather than whether one exists, so a record whose finding one of them
@@ -31,6 +62,8 @@ export interface Dials<F extends Finding = Finding> {
   readonly allows: (code: string) => boolean;
   /** Whether it withholds one finding: by its severity, its confidence, or its component's root. */
   readonly withholds: (finding: F) => boolean;
+  /** What withholds one finding: its severity before its confidence, empty where neither does. */
+  readonly withholding: (finding: F) => DialWithholding;
 }
 
 /**
@@ -42,6 +75,11 @@ export interface Holds<F extends Finding = Finding> {
   readonly withholds: (finding: F) => boolean;
   /** Whether a hold keeps the declaration one record binds live, so no finding about it is computed. */
   readonly holdsRecord: (record: SuppressionRecord) => boolean;
+  /**
+   * Whether exemptions of a class whose confidence is `possible`, and no use and no other
+   * class, keep the declaration one record binds back from the finding its code names.
+   */
+  readonly weaklyHolds: (record: SuppressionRecord) => boolean;
 }
 
 /** What the ledger reads of the run beside its records and its findings. */
@@ -56,11 +94,13 @@ export interface Judged<F extends Finding = Finding> {
 }
 
 /** What every record did, and the findings the records withhold. */
-export interface Ledger {
+export interface Ledger<F extends Finding = Finding> {
   /** One verdict per record, in reading order. */
   readonly verdicts: readonly Verdict[];
   /** Whether a record withholds one finding of the run. */
   readonly withheld: (finding: Finding) => boolean;
+  /** What keeps one finding of `would` out of the report, empty where nothing does. */
+  withholding(finding: F): Withholding;
 }
 
 /** One finding's identity across codes: its code and the position of the thing it names. */
@@ -115,13 +155,14 @@ function pairs(
  * produce were no record there. A record claims every finding it names that no earlier
  * record claimed, so a later one naming only claimed findings is stale. A record is
  * dormant when the dials or a hold withhold every finding it claims, or when it is bound,
- * claims none, and its code is at `allow` or a hold keeps its declaration live.
+ * claims none, and its code is at `allow`, a hold keeps its declaration live, or it is the
+ * first record for its declaration and code that a `possible` class alone holds back.
  */
 export function decide<F extends Finding>(
   records: readonly SuppressionRecord[],
   would: readonly F[],
   judged: Judged<F>,
-): Ledger {
+): Ledger<F> {
   const { dials, holds } = judged;
   const declarations = would.map(judged.declarationOf);
   const bound = new Map<string, string[]>();
@@ -131,7 +172,8 @@ export function decide<F extends Finding>(
       bound.set(key, [...(bound.get(key) ?? []), record.bound]);
     }
   }
-  const taken = new Set<string>();
+  const taken = new Map<string, Mechanism>();
+  const weak = new Set<string>();
   const verdicts = records.map((record): Verdict => {
     const resolved = bound.get(suppressionKey(record)) ?? [];
     const claimed = would.filter(
@@ -139,18 +181,41 @@ export function decide<F extends Finding>(
         !taken.has(claimKey(finding)) && pairs(record, resolved, finding, declarations[at] ?? ""),
     );
     if (claimed.length === 0) {
-      return record.bound !== "" && (dials.allows(record.code) || holds.holdsRecord(record))
-        ? "dormant"
-        : "stale";
+      if (record.bound === "") {
+        return "stale";
+      }
+      if (dials.allows(record.code) || holds.holdsRecord(record)) {
+        return "dormant";
+      }
+      const pair = `${record.bound}\u0000${record.code}`;
+      if (!weak.has(pair) && holds.weaklyHolds(record)) {
+        weak.add(pair);
+        return "dormant";
+      }
+      return "stale";
     }
     for (const finding of claimed) {
-      taken.add(claimKey(finding));
+      taken.set(claimKey(finding), record.mechanism);
     }
     return claimed.every((finding) => dials.withholds(finding) || holds.withholds(finding))
       ? "dormant"
       : "in-effect";
   });
-  return { verdicts, withheld: (finding) => taken.has(claimKey(finding)) };
+  return {
+    verdicts,
+    withheld: (finding) => taken.has(claimKey(finding)),
+    withholding: (finding) => {
+      if (holds.withholds(finding)) {
+        return "a type error";
+      }
+      const dialed = dials.withholding(finding);
+      if (dialed !== "") {
+        return dialed;
+      }
+      const mechanism = taken.get(claimKey(finding));
+      return mechanism === undefined ? "" : WITHHELD_BY[mechanism];
+    },
+  };
 }
 
 /**
@@ -240,14 +305,18 @@ function unnameable(codes: readonly string[], mechanism: Mechanism): readonly st
  * The stale suppressions a report carries: the records {@link staleRecords} returns, one
  * per mechanism and site, since a maintainer edits one line. The message names every code
  * the site's records named, why no record of that mechanism can name them where that is the
- * reason, and every code a declaration the site bound would report instead, so the
- * maintainer corrects the code rather than hunting for it. `subjectOf` is the reference a
- * record's finding names.
+ * reason, and every code a declaration the site bound would report instead, with that
+ * finding's confidence and what withholds it, so the maintainer corrects the code rather
+ * than hunting for it. `subjectOf` is the reference a record's finding names.
  */
 export function staleSuppressions<F extends Finding>(
   stale: readonly SuppressionRecord[],
   would: readonly F[],
-  judged: Pick<Judged<F>, "declarationOf">,
+  judged: Pick<Judged<F>, "declarationOf"> & {
+    /** The confidence a finding of `would` carries. */
+    readonly confidenceOf: (finding: F) => Confidence;
+  },
+  ledger: Pick<Ledger<F>, "withholding">,
   subjectOf: (record: SuppressionRecord) => string,
 ): readonly StaleSuppression[] {
   const sites = new Map<string, SuppressionRecord[]>();
@@ -261,16 +330,13 @@ export function staleSuppressions<F extends Finding>(
     }
     const codes = [...new Set(site.map((one) => one.code))].sort(bytewise);
     const declared = new Set(site.flatMap((one) => (one.bound === "" ? [] : [one.bound])));
-    const reports = [
-      ...new Set(
-        would
-          .filter((finding) => declared.has(judged.declarationOf(finding)))
-          .map((finding) => finding.code),
+    const beside = besideOf(
+      would.filter(
+        (finding) => declared.has(judged.declarationOf(finding)) && !codes.includes(finding.code),
       ),
-    ]
-      .filter((code) => !codes.includes(code))
-      .sort(bytewise);
-    const beside = reports.length === 0 ? "" : `its declaration reports ${spelled(reports)}`;
+      judged.confidenceOf,
+      ledger,
+    );
     const because = unnameable(codes, first.mechanism);
     const subject = subjectOf(first);
     const instead =
@@ -295,6 +361,46 @@ export function staleSuppressions<F extends Finding>(
       },
     ];
   });
+}
+
+/**
+ * What a stale record's message names of the findings its declarations report under other
+ * codes: one entry per code, confidence and withholding, in code order, then from `certain`
+ * to `possible`, then in {@link WITHHOLDINGS} order, and empty where there is none.
+ */
+function besideOf<F extends Finding>(
+  reported: readonly F[],
+  confidenceOf: (finding: F) => Confidence,
+  ledger: Pick<Ledger<F>, "withholding">,
+): string {
+  const entries = new Map<
+    string,
+    { code: string; confidence: Confidence; withheld: Withholding }
+  >();
+  for (const finding of reported) {
+    const entry = {
+      code: finding.code,
+      confidence: confidenceOf(finding),
+      withheld: ledger.withholding(finding),
+    };
+    entries.set(`${entry.code}\u0000${entry.confidence}\u0000${entry.withheld}`, entry);
+  }
+  const spelledEntries = [...entries.values()]
+    .sort(
+      (a, b) =>
+        bytewise(a.code, b.code) ||
+        CONFIDENCES.indexOf(a.confidence) - CONFIDENCES.indexOf(b.confidence) ||
+        WITHHOLDINGS.indexOf(a.withheld) - WITHHOLDINGS.indexOf(b.withheld),
+    )
+    .map(
+      (one) =>
+        `${one.code} at ${one.confidence}${one.withheld === "" ? "" : `, withheld by ${one.withheld}`}`,
+    );
+  const last = spelledEntries.length - 1;
+  if (last > 0) {
+    spelledEntries[last] = `and ${spelledEntries[last] ?? ""}`;
+  }
+  return spelledEntries.length === 0 ? "" : `its declaration reports ${spelledEntries.join("; ")}`;
 }
 
 /** The two suppression counts a report's totals carry. */

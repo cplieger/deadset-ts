@@ -4,7 +4,12 @@
  * verdict a report carries beside them.
  */
 
-import { EXIT_CLEAN, EXIT_FINDINGS, EXIT_PENDING } from "./contract/contract.generated.ts";
+import {
+  EXEMPTION_CLASSES,
+  EXIT_CLEAN,
+  EXIT_FINDINGS,
+  EXIT_PENDING,
+} from "./contract/contract.generated.ts";
 import type { AnalysisInputs } from "./analysis.ts";
 import { fails, type ResolvedConfig } from "./config.ts";
 import { evaluateEdges, type EdgeEvaluation } from "./edges.ts";
@@ -12,6 +17,8 @@ import type { CompletedFinding, Finding } from "./finding.ts";
 import { dialsOver, reportable, withheldOf, type Withheld } from "./findings/dials.ts";
 import type { EmitterInput } from "./findings/emitter.ts";
 import { findingKey, keysOf, runEmitters } from "./findings/emitters.ts";
+import { KINDS } from "./kinds.ts";
+import type { Exemption } from "./exemptions/lifecycle.ts";
 import { fileRefsOf, suppressionRef } from "./findings/self-check.ts";
 import { subjectsOf } from "./findings/subjects.ts";
 import { OUTSIDE } from "./liveness/graph.ts";
@@ -82,7 +89,7 @@ interface DecidedFindings {
   /** One evaluation per declared edge side of this language, ordered by edge, then by side. */
   readonly evaluations: readonly EdgeEvaluation<CompletedFinding>[];
   /** What every suppression record did, in reading order. */
-  readonly ledger: Ledger;
+  readonly ledger: Ledger<CompletedFinding>;
   /** Every finding a record could name, and what the ledger read beside them. */
   readonly would: readonly CompletedFinding[];
   readonly judged: Judged<CompletedFinding>;
@@ -122,6 +129,38 @@ function declarationsOf(input: EmitterInput): (finding: Finding) => string {
   };
 }
 
+/** The exemption classes whose confidence is `possible`: a string that spells a name. */
+const POSSIBLE_CLASSES: ReadonlySet<string> = new Set(
+  EXEMPTION_CLASSES.filter((row) => row.confidence === "possible").map((row) => row.class),
+);
+
+/**
+ * Whether a record that claims no finding is held back only weakly (suppression.md
+ * "Staleness"): the sweep with every mark withdrawn retained its declaration, every
+ * exemption that retained it is of a `possible` class, and its code is one TypeScript
+ * reports about a dead declaration. A use leaves the declaration live without exemptions,
+ * so the sweep retains nothing there.
+ */
+function weaklyHeld(retained: readonly Exemption[]): (record: SuppressionRecord) => boolean {
+  const only = new Map<string, boolean>();
+  for (const exemption of retained) {
+    only.set(
+      exemption.id,
+      POSSIBLE_CLASSES.has(exemption.class) && only.get(exemption.id) !== false,
+    );
+  }
+  return (record) => {
+    const row = KINDS.get(record.code);
+    return (
+      only.get(record.bound) === true &&
+      row !== undefined &&
+      row.languages.includes("ts") &&
+      row.subject === "declaration" &&
+      !row.holdsLive
+    );
+  };
+}
+
 /**
  * Every finding of one run swept under its suppressions' marks, decided in one pass, so a
  * root one emitter reports withholds what another reports in its component and a pending
@@ -153,7 +192,11 @@ export function decidedFindings(
     unanswered.has(findingKey(finding)) || insideSkipped(input.swept.skipped, finding.position);
   const judged: Judged<CompletedFinding> = {
     dials: dialsOver({ input, found }, { input: suppressed.unmarked, found: unmarked }),
-    holds: { withholds: held, holdsRecord: (record) => heldIds.has(record.bound) },
+    holds: {
+      withholds: held,
+      holdsRecord: (record) => heldIds.has(record.bound),
+      weaklyHolds: weaklyHeld(suppressed.unmarked.swept.sweep.retained),
+    },
     declarationOf: declarationsOf(input),
   };
   const ledger = decide(suppressed.records, would, judged);
@@ -187,8 +230,12 @@ export function findingsPass(inputs: AnalysisInputs): PassResult {
   const { ledger } = decided;
   const stale = staleRecords(suppressions.records, ledger);
   const files = fileRefsOf(marked.swept.matrix.union.symbols);
-  const records = staleSuppressions(stale, decided.would, decided.judged, (record) =>
-    suppressionRef(record.symbol, record.path, files),
+  const records = staleSuppressions(
+    stale,
+    decided.would,
+    { declarationOf: decided.judged.declarationOf, confidenceOf: (finding) => finding.confidence },
+    ledger,
+    (record) => suppressionRef(record.symbol, record.path, files),
   );
   const counted = counts(suppressions.records, ledger);
   return {

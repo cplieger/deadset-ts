@@ -99,8 +99,8 @@ describe("the suppressions of a target", () => {
 
   it("report every record that withheld nothing at its own site, naming the code its declaration reports", () => {
     expect(stale(result)).toEqual([
-      "src/lib.ts:14:1 inline: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts#stillUsed matches no current finding, and its declaration reports DS1503",
-      "src/lib.ts:17:1 inline: inline directive for DS1001 on ts://@example/suppressions/src/lib.ts#wrongCode matches no current finding, and its declaration reports DS1002",
+      "src/lib.ts:14:1 inline: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts#stillUsed matches no current finding, and its declaration reports DS1503 at certain",
+      "src/lib.ts:17:1 inline: inline directive for DS1001 on ts://@example/suppressions/src/lib.ts#wrongCode matches no current finding, and its declaration reports DS1002 at certain",
       "src/lib.ts:20:1 inline: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts# matches no current finding",
       "deadset-ignore.json:10:5 ignore: ignore entry for DS1002 on ts://@example/suppressions/src/lib.ts#removedLongAgo matches no current finding",
       "deadset-ignore.json:21:5 ignore: ignore entry for DS1002 on ts://@example/suppressions/src/lib.ts#entryNamed matches no current finding",
@@ -163,14 +163,14 @@ describe("a record naming a row of a document", () => {
 
   it("is stale where the row is no dependency row, and its message names the remedy", () => {
     expect(stale(result).filter((one) => one.includes("ignore:"))).toEqual([
-      "deadset-ignore.json:1:169 ignore: ignore entry for DS9004 on ts://@example/suppressions/src/lib.ts#entryNamed matches no current finding, because DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead; its declaration reports DS1002",
+      "deadset-ignore.json:1:169 ignore: ignore entry for DS9004 on ts://@example/suppressions/src/lib.ts#entryNamed matches no current finding, because DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead; its declaration reports DS1002 at certain",
     ]);
   });
 
   it("is stale inline, and its message names every row code and what its declaration reports", () => {
     expect(stale(result).filter((one) => /^src\/lib\.ts:3[69]:/u.test(one))).toEqual([
-      "src/lib.ts:36:1 inline: inline directive for DS1701 and DS9004 on ts://@example/suppressions/src/lib.ts#rowsNamed matches no current finding, because DS1701 reports a dependency row, which only an ignore entry or a baseline row can name; DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead; its declaration reports DS1002",
-      "src/lib.ts:39:1 inline: inline directive for DS1001 and DS1701 on ts://@example/suppressions/src/lib.ts#mixedNamed matches no current finding, because DS1701 reports a dependency row, which only an ignore entry or a baseline row can name; its declaration reports DS1002",
+      "src/lib.ts:36:1 inline: inline directive for DS1701 and DS9004 on ts://@example/suppressions/src/lib.ts#rowsNamed matches no current finding, because DS1701 reports a dependency row, which only an ignore entry or a baseline row can name; DS9004 reports a record of deadset's own configuration, which no suppression can name; fix what the finding names instead; its declaration reports DS1002 at certain",
+      "src/lib.ts:39:1 inline: inline directive for DS1001 and DS1701 on ts://@example/suppressions/src/lib.ts#mixedNamed matches no current finding, because DS1701 reports a dependency row, which only an ignore entry or a baseline row can name; its declaration reports DS1002 at certain",
     ]);
   });
 
@@ -195,7 +195,7 @@ describe("a suppression whose code the configuration silences", () => {
 
   it("is dormant: neither counted in effect nor stale", () => {
     expect(stale(result)).toEqual([
-      "src/lib.ts:17:1 inline: inline directive for DS1001 on ts://@example/suppressions/src/lib.ts#wrongCode matches no current finding, and its declaration reports DS1002",
+      "src/lib.ts:17:1 inline: inline directive for DS1001 on ts://@example/suppressions/src/lib.ts#wrongCode matches no current finding, and its declaration reports DS1002 at certain, withheld by severity allow",
       "src/lib.ts:20:1 inline: inline directive for DS1002 on ts://@example/suppressions/src/lib.ts# matches no current finding",
       "deadset-ignore.json:10:5 ignore: ignore entry for DS1002 on ts://@example/suppressions/src/lib.ts#removedLongAgo matches no current finding",
     ]);

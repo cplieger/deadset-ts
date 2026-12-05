@@ -73,10 +73,14 @@ function recordOf(
   };
 }
 
-const OPEN: Dials = { allows: () => false, withholds: () => false };
+const OPEN: Dials = { allows: () => false, withholds: () => false, withholding: () => "" };
 
 /** No hold. */
-const NO_HOLDS: Holds = { withholds: () => false, holdsRecord: () => false };
+const NO_HOLDS: Holds = {
+  withholds: () => false,
+  holdsRecord: () => false,
+  weaklyHolds: () => false,
+};
 
 /**
  * The declaration a finding of these cases is about: the one at its position, or for a
@@ -125,6 +129,7 @@ describe("the ledger over a run's records", () => {
     const holds: Holds = {
       withholds: (one) => one === helper,
       holdsRecord: (one) => one.bound === record.bound,
+      weaklyHolds: () => false,
     };
 
     expect(ledgerOf([record], [], OPEN, holds).verdicts).toEqual(["dormant"]);
@@ -135,7 +140,11 @@ describe("the ledger over a run's records", () => {
   });
 
   it("finds a bound record that matches nothing dormant only where its own code is at allow", () => {
-    const silenced: Dials = { allows: (code) => code === "DS1002", withholds: () => false };
+    const silenced: Dials = {
+      allows: (code) => code === "DS1002",
+      withholds: () => false,
+      withholding: () => "",
+    };
 
     expect(ledgerOf([recordOf(helper, "baseline")], [], silenced).verdicts).toEqual(["dormant"]);
     expect(ledgerOf([recordOf(helper, "baseline")], [], OPEN).verdicts).toEqual(["stale"]);
@@ -145,13 +154,21 @@ describe("the ledger over a run's records", () => {
   });
 
   it("finds a record whose finding a dial withholds dormant", () => {
-    const dialed: Dials = { allows: () => false, withholds: (one) => one === helper };
+    const dialed: Dials = {
+      allows: () => false,
+      withholds: (one) => one === helper,
+      withholding: (one) => (one === helper ? "analysis.min_confidence" : ""),
+    };
 
     expect(ledgerOf([recordOf(helper, "ignore")], [helper], dialed).verdicts).toEqual(["dormant"]);
   });
 
   it("decides a record that matches a finding by the finding, whatever its code's severity", () => {
-    const silenced: Dials = { allows: (code) => code === "DS1002", withholds: () => false };
+    const silenced: Dials = {
+      allows: (code) => code === "DS1002",
+      withholds: () => false,
+      withholding: () => "",
+    };
 
     expect(ledgerOf([recordOf(helper, "ignore")], [helper], silenced).verdicts).toEqual([
       "in-effect",
@@ -232,8 +249,16 @@ describe("the ledger over a run's records", () => {
       position: { path: "src/lib.ts", line: 4, column, endLine: 4 },
     });
     const [first, second] = [at(17), at(24)];
-    const one: Dials = { allows: () => false, withholds: (found) => found === first };
-    const both: Dials = { allows: () => false, withholds: () => true };
+    const one: Dials = {
+      allows: () => false,
+      withholds: (found) => found === first,
+      withholding: (found) => (found === first ? "analysis.min_confidence" : ""),
+    };
+    const both: Dials = {
+      allows: () => false,
+      withholds: () => true,
+      withholding: () => "analysis.min_confidence",
+    };
 
     expect(ledgerOf([recordOf(first, "inline", 3)], [first, second], one).verdicts).toEqual([
       "in-effect",
@@ -298,7 +323,11 @@ describe("the ledger over a run's records", () => {
     const second = { ...finding("DS1001", "Opt", 2), symbol: first.symbol };
     const entry = { ...recordOf(first, "ignore"), bound: "src/lib.ts:1:1" };
     const records = [entry, { ...entry, bound: "src/lib.ts:2:1" }];
-    const dialed: Dials = { allows: () => false, withholds: (one) => one === first };
+    const dialed: Dials = {
+      allows: () => false,
+      withholds: (one) => one === first,
+      withholding: (one) => (one === first ? "analysis.min_confidence" : ""),
+    };
 
     expect(ledgerOf(records, [second, first], dialed).verdicts).toEqual(["dormant", "in-effect"]);
   });
@@ -328,7 +357,11 @@ describe("the stale suppressions of a run", () => {
   const first = finding("DS1001", "Opt", 1);
   const entry = { ...recordOf(first, "ignore"), bound: "src/lib.ts:1:1" };
   const records = [entry, { ...entry, bound: "src/lib.ts:2:1" }];
-  const ledger = (verdicts: Ledger["verdicts"]): Ledger => ({ verdicts, withheld: () => false });
+  const ledger = (verdicts: Ledger["verdicts"]): Ledger => ({
+    verdicts,
+    withheld: () => false,
+    withholding: () => "",
+  });
 
   it("leaves out an entry one of whose records is in effect", () => {
     expect(staleRecords(records, ledger(["in-effect", "stale"]))).toEqual([]);
@@ -369,7 +402,8 @@ function staleOf(
   return staleSuppressions(
     stale.map((one) => one.record),
     would,
-    { declarationOf: () => "src/main.ts:1:17" },
+    { declarationOf: () => "src/main.ts:1:17", confidenceOf: () => "certain" },
+    { withholding: () => "" },
     (record) => record.symbol,
   );
 }
@@ -381,7 +415,7 @@ function messages(...stale: { record: SuppressionRecord; reports: string[] }[]):
 describe("a suppression site that matches no current finding", () => {
   it("names its one code, and the one its declaration reports instead", () => {
     expect(messages({ record: entry("DS1001"), reports: ["DS1002"] })).toEqual([
-      "ignore entry for DS1001 on ts://@example/app/src/main.ts#helper matches no current finding, and its declaration reports DS1002",
+      "ignore entry for DS1001 on ts://@example/app/src/main.ts#helper matches no current finding, and its declaration reports DS1002 at certain",
     ]);
   });
 
@@ -392,7 +426,7 @@ describe("a suppression site that matches no current finding", () => {
         { record: entry("DS1001"), reports: ["DS1301", "DS1005"] },
       ),
     ).toEqual([
-      "ignore entry for DS1001 and DS1003 on ts://@example/app/src/main.ts#helper matches no current finding, and its declaration reports DS1005 and DS1301",
+      "ignore entry for DS1001 and DS1003 on ts://@example/app/src/main.ts#helper matches no current finding, and its declaration reports DS1005 at certain; and DS1301 at certain",
     ]);
   });
 
@@ -404,7 +438,7 @@ describe("a suppression site that matches no current finding", () => {
         { record: entry("DS1102"), reports: [] },
       ),
     ).toEqual([
-      "ignore entry for DS1002, DS1102 and DS1104 on ts://@example/app/src/main.ts#helper matches no current finding, and its declaration reports DS1001 and DS1003",
+      "ignore entry for DS1002, DS1102 and DS1104 on ts://@example/app/src/main.ts#helper matches no current finding, and its declaration reports DS1001 at certain; and DS1003 at certain",
     ]);
   });
 
