@@ -1504,8 +1504,8 @@ describe("the calls the analyzer ends a flow at", () => {
  * The lines the oracle native compiler reports TS7027 at in one file, less a run inside
  * another: the oracle where tsc 6 cannot answer, as it binds a falsy left operand of `??` to
  * the right one (microsoft/TypeScript#65402) and its getTypeOfDottedName has no cycle guard
- * and overflows on loop variables whose iterables name each other. The oracle is a newer
- * nightly than the bundled compiler, the first with the fix (microsoft/TypeScript#65409).
+ * and overflows on loop variables whose iterables name each other. The oracle is a separate
+ * nightly that carries the fix (microsoft/TypeScript#65409).
  */
 function nativeUnreached(text: string): number[] {
   const root = writeProject({
