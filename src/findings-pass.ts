@@ -15,10 +15,9 @@ import { fails, type ResolvedConfig } from "./config.ts";
 import { evaluateEdges, type EdgeEvaluation } from "./edges.ts";
 import type { CompletedFinding, Finding } from "./finding.ts";
 import { dialsOver, reportable, withheldOf, type Withheld } from "./findings/dials.ts";
+import { retainedCode } from "./findings/codes.ts";
 import type { EmitterInput } from "./findings/emitter.ts";
 import { findingKey, keysOf, runEmitters } from "./findings/emitters.ts";
-import { KINDS } from "./kinds.ts";
-import type { Exemption } from "./exemptions/lifecycle.ts";
 import { fileRefsOf, suppressionRef } from "./findings/self-check.ts";
 import { subjectsOf } from "./findings/subjects.ts";
 import { OUTSIDE } from "./liveness/graph.ts";
@@ -137,28 +136,20 @@ const POSSIBLE_CLASSES: ReadonlySet<string> = new Set(
 /**
  * Whether a record that claims no finding is held back only weakly (suppression.md
  * "Staleness"): the sweep with every mark withdrawn retained its declaration, every
- * exemption that retained it is of a `possible` class, and its code is one TypeScript
- * reports about a dead declaration. A use leaves the declaration live without exemptions,
- * so the sweep retains nothing there.
+ * exemption that retained it is of a `possible` class, and its code is the one
+ * {@link retainedCode} gives the declaration. A use leaves the declaration live without
+ * exemptions, so the sweep retains nothing there.
  */
-function weaklyHeld(retained: readonly Exemption[]): (record: SuppressionRecord) => boolean {
+function weaklyHeld(input: EmitterInput): (record: SuppressionRecord) => boolean {
   const only = new Map<string, boolean>();
-  for (const exemption of retained) {
+  for (const exemption of input.swept.sweep.retained) {
     only.set(
       exemption.id,
       POSSIBLE_CLASSES.has(exemption.class) && only.get(exemption.id) !== false,
     );
   }
-  return (record) => {
-    const row = KINDS.get(record.code);
-    return (
-      only.get(record.bound) === true &&
-      row !== undefined &&
-      row.languages.includes("ts") &&
-      row.subject === "declaration" &&
-      !row.holdsLive
-    );
-  };
+  return (record) =>
+    only.get(record.bound) === true && record.code === retainedCode(input, record.bound);
 }
 
 /**
@@ -195,7 +186,7 @@ export function decidedFindings(
     holds: {
       withholds: held,
       holdsRecord: (record) => heldIds.has(record.bound),
-      weaklyHolds: weaklyHeld(suppressed.unmarked.swept.sweep.retained),
+      weaklyHolds: weaklyHeld(suppressed.unmarked),
     },
     declarationOf: declarationsOf(input),
   };

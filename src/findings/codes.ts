@@ -225,6 +225,42 @@ function livelessCode(
   return unreferencedCode(s, candidate, symbol, at);
 }
 
+/**
+ * The code a declaration the sweep retained would carry were it dead, read from its shape
+ * alone: the member kind, the kind its visibility selects, or the unreachable-export kind
+ * for an export nothing outside can import. It is undefined wherever another rule could
+ * judge the declaration (a reference of any file names it, a test file or a deprecation
+ * marker, an export alias, a kind with its own rule, a brand, a dead container), so no
+ * record there is held weakly and the record is decided as without the hold.
+ */
+export function retainedCode(input: EmitterInput, id: string): string | undefined {
+  const s = subjectsOf(input);
+  const at = s.union.at(id);
+  const symbol = s.union.symbols[at];
+  const made = s.union.made[at];
+  if (
+    symbol === undefined ||
+    made === undefined ||
+    made.production + made.test + made.consumerTest > 0 ||
+    KIND_DECIDED.has(symbol.kind) ||
+    symbol.kind === "enum-member" ||
+    symbol.kind === "export-alias" ||
+    s.union.test[at] === true ||
+    s.input.deprecated.has(id) ||
+    s.dead.has(symbol.parent) ||
+    s.brands().has(id)
+  ) {
+    return undefined;
+  }
+  if (MEMBERS.has(symbol.kind)) {
+    return CODE.unusedMember;
+  }
+  if (!symbol.exported) {
+    return CODE.unusedUnexported;
+  }
+  return unreachable(s, at, symbol) ? CODE.unreachableExport : CODE.unusedExported;
+}
+
 /** What the narrowing kinds read about the run's consumers. */
 interface World {
   readonly closed: boolean;
