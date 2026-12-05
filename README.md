@@ -90,7 +90,7 @@ A TypeScript caller that imports the source sets `allowImportingTsExtensions`, b
 
 ## Related projects
 
-deadset-ts implements the [deadset Contract](https://github.com/cplieger/deadset-spec), which fixes the issue codes, the report schema and the exit codes. <!-- conformance-counts -->It answers all 428 of the Contract's conformance fixtures that carry a TypeScript rendering, with the result fail: 427 pass, none is a gap and 1 fails, and no known false finding is held. Every report names that result.<!-- /conformance-counts -->
+deadset-ts implements the [deadset Contract](https://github.com/cplieger/deadset-spec), which fixes the issue codes, the report schema and the exit codes. <!-- conformance-counts -->It answers all 428 of the Contract's conformance fixtures that carry a TypeScript rendering, with the result pass: 428 pass, none is a gap and none fails, and no known false finding is held. Every report names that result.<!-- /conformance-counts -->
 
 - [deadset-go](https://github.com/cplieger/deadset-go) is the same analysis for Go modules.
 - [deadset](https://github.com/cplieger/deadset) runs both analyzers as one command and merges their reports, resolving the edges between Go and TypeScript code.

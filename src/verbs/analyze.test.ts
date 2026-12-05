@@ -1,5 +1,6 @@
 import {
   cpSync,
+  existsSync,
   lstatSync,
   mkdtempSync,
   readdirSync,
@@ -1742,8 +1743,8 @@ const UNFILLED_PATHS = [
  * One file name per class of character a reference spells apart: a C0 control, a C1
  * control, a bidirectional control, the line separator, a space, % and #. A report path
  * holds each as the file name does, and the report's path form refuses only a C0 control
- * or DEL, so a run whose report would name such a file ends with the run failure
- * product-fault.
+ * or DEL, so a run over a source whose name holds one ends with the run failure
+ * unreportable-path naming it escaped, before any report is written.
  */
 const PATH_CLASSES = [
   { label: "c0-control", name: "src/w\u001bx.ts", faults: true },
@@ -1846,7 +1847,10 @@ describe("a file name of every class a reference spells apart", () => {
 
       if (faults) {
         expect(got.code).toBe(3);
-        expect(got.err).toContain("product-fault");
+        expect(got.err).toContain(
+          "run failure: unreportable-path: a report of the target cannot name src/w\\u{1B}x.ts,",
+        );
+        expect(existsSync(baseline)).toBe(false);
         return;
       }
       expect(got.err).not.toContain("run failure");

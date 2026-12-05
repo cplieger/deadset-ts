@@ -1,8 +1,8 @@
 {
   "corpus_version": "7.0.0",
   "product": { "name": "deadset-ts", "version": "0.1.0", "language": "ts" },
-  "result": "fail",
-  "totals": { "fixtures": 428, "pass": 427, "gap": 0, "fail": 1, "held": 0 },
+  "result": "pass",
+  "totals": { "fixtures": 428, "pass": 428, "gap": 0, "fail": 0, "held": 0 },
   "fixtures": [
     {
       "fixture": "abstract-member-through-this",
@@ -11850,10 +11850,9 @@
     },
     {
       "fixture": "unnameable-only-caller-ts",
-      "result": "fail",
+      "result": "pass",
       "expectations": [],
-      "unexpected": [],
-      "message": "want every C0 and DEL character escaped on standard error; want a line starting \"run failure: unreportable-path: \" naming src/caller\\u{7F}.ts, got \"run failure: product-fault: deadset-ts built a report that breaks the report schema at /findings/0/position/path: pattern: \\\"src/caller.ts\\\" does not match ^(?:[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.\\\\.[^/\\\\x00-\\\\x1f\\\\x7f]+)(?:/(?:[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.[^/.\\\\x00-\\\\x1f\\\\x7f][^/\\\\x00-\\\\x1f\\\\x7f]*|\\\\.\\\\.[^/\\\\x00-\\\\x1f\\\\x7f]+))*$: reinstall deadset-ts, and report the fault to its maintainers if a reinstalled deadset-ts fails the same way\""
+      "unexpected": []
     },
     {
       "fixture": "unnecessary-code-diagnostic",

@@ -6,6 +6,7 @@ import type { Scope } from "../scope.ts";
 import { openSession, type Engine } from "../session.ts";
 import { classify, type Classified } from "./classify.ts";
 import { planRun, programBuilds, type RunPlan } from "./plan.ts";
+import { refuseUnreadableSources, refuseUnreportablePaths } from "./unreadable-paths.ts";
 
 /** The run as the load phase opens it, valid only inside the reader it is handed to. */
 interface OpenedRun {
@@ -29,7 +30,10 @@ export interface LoadedRun<Result> extends Omit<OpenedRun, "runFiles"> {
 /**
  * Plans the run, opens every configuration in one snapshot of one client, classifies every
  * project, and hands the analyzed and the consumer projects to `read` while the client answers.
- * A run that cannot be analyzed ends with one {@link FailureExit} before `read` is called.
+ * A run that cannot be analyzed ends with one {@link FailureExit} before `read` is called,
+ * and so does one whose report could not name an analyzed project's source file or the
+ * project path of a built or dropped configuration, or whose analyzed project lists a source
+ * file the run cannot read.
  */
 export function loadRun<Result>(
   engine: Engine,
@@ -49,6 +53,22 @@ export function loadRun<Result>(
         host,
         plan,
         new Map(session.views.map((view) => [view.configFile, view])),
+      );
+      const absoluteRoot = resolvePath(host.workingDirectory(), scope.target.path);
+      refuseUnreportablePaths(absoluteRoot, [
+        ...classified.analyzed.flatMap(({ project }) => [
+          project.configFile,
+          ...project.ownSourceFiles().map((file) => file.fileName),
+        ]),
+        ...classified.notBuilt.map((one) => one.configFile),
+      ]);
+      refuseUnreadableSources(
+        host,
+        absoluteRoot,
+        classified.analyzed.map(({ project }) => ({
+          rootFiles: project.rootFiles,
+          held: new Set(project.ownSourceFiles().map((file) => file.fileName)),
+        })),
       );
       const formed = new Set(
         plan.plans.filter((one) => one.written !== undefined).map((one) => one.configFile),
