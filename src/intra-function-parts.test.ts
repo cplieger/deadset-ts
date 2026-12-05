@@ -1505,7 +1505,7 @@ describe("an unreachable statement the compiler finds", () => {
   );
 
   it(
-    "is not a statement after a ?? whose falsy left operand ends the condition, which the compiler sends to the right one",
+    "is not a statement after a ?? whose falsy left operand ends the condition",
     () => {
       expect(
         partsOf([

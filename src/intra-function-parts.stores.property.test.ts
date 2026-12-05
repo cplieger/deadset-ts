@@ -1,13 +1,12 @@
-import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import fc from "fast-check";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { LOAD_TIMEOUT, partsOf, tsconfigWith } from "../__test-helpers__/intra-function-parts.ts";
 import { writeProject } from "../__test-helpers__/projects.ts";
+import { openEngine } from "./session.ts";
 
 /**
  * One use of the local `x` in an expression: a judged write, a call that reads it, `x += 1`
@@ -891,9 +890,23 @@ describe("the writes to a local the analyzer reports dead", () => {
   );
 });
 
-/** Whether a condition holds a `??`, the one operator whose flow the compiler builds unsoundly. */
-function coalesces(one: Test): boolean {
-  return one.kind === "coalesce" || operandsOf(one).some(coalesces);
+/**
+ * Whether a condition holds a `??` whose TS7027 is no oracle for the analyzer
+ * (`bindNullishCoalescingLeft`, microsoft/TypeScript#65409). The compiler sends every false
+ * end of a left operand that is `&&`, `||` or `??` below any `(` and `!` to the false branch,
+ * nullish or not. It ends a `??` at a left operand that is `true` below any `(`, which the
+ * analyzer, folding no operand of `??`, lets go either way: TS2869 code, where it misses.
+ */
+function unmodeled(one: Test): boolean {
+  const below = (inner: Test, through: Test["kind"][]): Test =>
+    "operand" in inner && through.includes(inner.kind) ? below(inner.operand, through) : inner;
+  const left = one.kind === "coalesce" ? one.left : undefined;
+  return (
+    (left !== undefined &&
+      (["and", "or", "coalesce"].includes(below(left, ["paren", "not"]).kind) ||
+        below(left, ["paren"]).kind === "true")) ||
+    operandsOf(one).some(unmodeled)
+  );
 }
 
 /**
@@ -906,10 +919,11 @@ type Wrap = "none" | "iife" | "static" | "into-iife" | "into-static";
 /**
  * One statement on a generated condition, rendered into `lines` with `tick()` calls: the
  * lines whose statement no way the condition may go reaches, by the oracle's evaluator with
- * the compiler's knowledge of keywords, and whether the condition holds `??`. A statement
- * inside an unreached one is no line of its own, as one finding covers it.
+ * the compiler's knowledge of keywords, and whether it holds a `??` the compiler judges
+ * otherwise. A statement inside an unreached one is no line of its own, as one finding
+ * covers it.
  */
-function unreachedOf(g: Draw, lines: string[]): { unreached: number[]; coalesced: boolean } {
+function unreachedOf(g: Draw, lines: string[]): { unreached: number[]; unmodeled: boolean } {
   const condition = test(g, 0);
   const ends = outcomes(condition, COMPILER);
   const yes = ends.has("yes");
@@ -987,7 +1001,7 @@ function unreachedOf(g: Draw, lines: string[]): { unreached: number[]; coalesced
       lines.push("    static {", "      tick();", "    }", "  }");
       break;
   }
-  return { unreached, coalesced: coalesces(condition) };
+  return { unreached, unmodeled: unmodeled(condition) };
 }
 
 /** TS7027, "Unreachable code detected". */
@@ -1008,8 +1022,7 @@ const libraries = new Map<string, ts.SourceFile | undefined>();
 
 /**
  * The first line of each unreachable run tsc 6 reports in one file, less a run inside
- * another, which one finding covers: the cross-check of the analyzer's walk against the
- * compiler's own flow graph.
+ * another: the cross-check of the analyzer's walk against the compiler's own flow graph.
  */
 function compilerUnreached(text: string): number[] {
   const main = ts.createSourceFile(MAIN, text, ts.ScriptTarget.ESNext, true);
@@ -1030,18 +1043,94 @@ function compilerUnreached(text: string): number[] {
     .getSemanticDiagnostics(main)
     .filter((one) => one.code === UNREACHABLE_CODE)
     .map((one) => ({ start: one.start ?? 0, end: (one.start ?? 0) + (one.length ?? 0) }));
-  return spans
-    .filter(
-      (one) =>
-        !spans.some((other) => other !== one && other.start <= one.start && one.end <= other.end),
-    )
+  return outermost(spans)
     .map((one) => main.getLineAndCharacterOfPosition(one.start).line + 1)
     .toSorted((a, b) => a - b);
 }
 
+/** The spans no other one holds, as one finding covers an unreachable run inside another. */
+function outermost<Span extends { readonly start: number; readonly end: number }>(
+  spans: readonly Span[],
+): Span[] {
+  return spans.filter(
+    (one) =>
+      !spans.some((other) => other !== one && other.start <= one.start && one.end <= other.end),
+  );
+}
+
 describe("the statements the analyzer reports unreachable", () => {
   it(
-    "are statements no way a condition may go reaches, all of them, and the compiler's, where the condition holds no ??",
+    "are the native compiler's after a ?? or ??= whose falsy, non-nullish left operand ends the condition",
+    () => {
+      const lines = [
+        "declare function c(): boolean;",
+        "declare function tick(): void;",
+        "function loop(): void {",
+        "  while (c() ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function branch(): void {",
+        "  if (c() ?? (c() || true)) {",
+        "  } else {",
+        "    tick();",
+        "  }",
+        "}",
+        "function grouped(): void {",
+        "  while ((c()) ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function chained(): void {",
+        "  while (c() ?? c() ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function negated(): void {",
+        "  // @ts-expect-error",
+        "  while (!c() ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function literal(): void {",
+        "  // @ts-expect-error",
+        "  while (false ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function chosen(): void {",
+        "  while ((c() ? c() : c()) ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function assigned(a: boolean | undefined): void {",
+        "  while ((a ??= c()) ?? (c() || true)) {}",
+        "  tick();",
+        "}",
+        "function compound(a: boolean | undefined): void {",
+        "  while (a ??= c() || true) {}",
+        "  tick();",
+        "}",
+        "function forever(): void {",
+        "  while (c() || true) {}",
+        "  tick();",
+        "}",
+        "loop();",
+        "branch();",
+        "grouped();",
+        "chained();",
+        "negated();",
+        "literal();",
+        "chosen();",
+        "assigned(undefined);",
+        "compound(undefined);",
+        "forever();",
+      ];
+      const reported = partsOf(lines)
+        .filter((one) => one.startsWith("DS1405 "))
+        .map((one) => Number(one.slice(one.lastIndexOf(":") + 1)));
+      expect(reported).toEqual([45]);
+      expect(nativeUnreached(lines.join("\n"))).toEqual(reported);
+    },
+    2 * LOAD_TIMEOUT,
+  );
+
+  it(
+    "are statements no way a condition may go reaches, all of them, and the native compiler's, where it judges each ?? as the analyzer does",
     () => {
       fc.assert(
         fc.property(fc.gen(), (g) => {
@@ -1059,12 +1148,12 @@ describe("the statements the analyzer reports unreachable", () => {
             lines.push("  let y = 1;");
             controls.push(`DS1404 y src/main.ts:${String(lines.length)}`);
             lines.push("  y = 2;", "  use(y);");
-            const { unreached: found, coalesced } = unreachedOf(g, lines);
+            const { unreached: found, unmodeled: loose } = unreachedOf(g, lines);
             for (const line of found) {
               unreached.add(line);
             }
-            if (!coalesced) {
-              certain.push(...found);
+            certain.push(...found);
+            if (!loose) {
               checked.push({ from, to: lines.length });
             }
             lines.push("}");
@@ -1092,7 +1181,7 @@ describe("the statements the analyzer reports unreachable", () => {
             numbered,
           ).toEqual([]);
           expect(reported.filter(inChecked), numbered).toEqual(
-            compilerUnreached(lines.join("\n")).filter(inChecked),
+            nativeUnreached(lines.join("\n")).filter(inChecked),
           );
         }),
         {
@@ -1416,16 +1505,11 @@ describe("the calls the analyzer ends a flow at", () => {
   );
 });
 
-const NATIVE_TSC = join(
-  dirname(createRequire(import.meta.url).resolve("@typescript/native/package.json")),
-  "bin",
-  "tsc",
-);
-
 /**
- * The lines the pinned native tsc reports TS7027 at in one file, the oracle where tsc 6 cannot
- * answer: its getTypeOfDottedName has no cycle guard and overflows on loop variables whose
- * iterables name each other.
+ * The lines the pinned native compiler reports TS7027 at in one file, less a run inside
+ * another: the oracle where tsc 6 cannot answer, as it binds a falsy left operand of `??` to
+ * the right one (microsoft/TypeScript#65402) and its getTypeOfDottedName has no cycle guard
+ * and overflows on loop variables whose iterables name each other.
  */
 function nativeUnreached(text: string): number[] {
   const root = writeProject({
@@ -1433,22 +1517,28 @@ function nativeUnreached(text: string): number[] {
     "tsconfig.json": tsconfigWith({ allowUnreachableCode: false }),
     "src/main.ts": `${text}\n`,
   });
+  const engine = openEngine({ collectTiming: false });
   try {
-    const { status, stdout, stderr } = spawnSync(
-      process.execPath,
-      [NATIVE_TSC, "-p", ".", "--pretty", "false"],
-      { cwd: root, encoding: "utf8" },
-    );
-    // tsc ends 0 with no error and 2 with errors reported; anything else, or a word on
-    // stderr, is a compiler that did not check the file, whose silence is no answer.
-    expect({ status: status === 0 || status === 2 ? "checked" : status, stderr }).toEqual({
-      status: "checked",
-      stderr: "",
-    });
-    return [...stdout.matchAll(/^src\/main\.ts\((\d+),\d+\): error TS7027:/gmu)]
-      .map((match) => Number(match[1]))
-      .toSorted((a, b) => a - b);
+    const configuration = join(root, "tsconfig.json");
+    const snapshot = engine.createSnapshot([configuration]);
+    try {
+      const project = snapshot.getConfiguredProject(configuration);
+      expect(project, "the oracle's project opened").toBeDefined();
+      const spans = (project?.program.getSemanticDiagnostics(join(root, "src/main.ts")) ?? [])
+        .filter((one) => one.code === UNREACHABLE_CODE)
+        .map((one) => ({
+          start: one.pos,
+          end: one.end,
+          line: (one.startPosition?.line ?? -1) + 1,
+        }));
+      return outermost(spans)
+        .map(({ line }) => line)
+        .toSorted((a, b) => a - b);
+    } finally {
+      snapshot.dispose();
+    }
   } finally {
+    engine.close();
     rmSync(root, { recursive: true, force: true });
   }
 }
