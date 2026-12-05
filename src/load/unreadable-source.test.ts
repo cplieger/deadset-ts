@@ -26,9 +26,12 @@ class MemoryWriter implements Writer {
 }
 
 describe("a source file of the program the run cannot open (analysis.3)", () => {
-  it.skipIf(!MODE_BINDS)(
-    "ends the run as unreadable-document naming it, before any finding list, rather than reporting what it alone calls",
-    () => {
+  it.skipIf(!MODE_BINDS).each([
+    ["the configuration lists", '"include": ["src"]'],
+    ["only an import names", '"files": ["src/main.ts"]'],
+  ])(
+    "ends the run as unreadable-document naming it, before any finding list, rather than reporting what it alone calls, where %s it",
+    (_how, inputs) => {
       const root = mkdtempSync(join(tmpdir(), "deadset-ts-unreadable-source-"));
       const caller = join(root, "src", "caller.ts");
       onTestFinished(() => {
@@ -37,8 +40,7 @@ describe("a source file of the program the run cannot open (analysis.3)", () => 
       });
       const files: Readonly<Record<string, string>> = {
         "package.json": '{ "name": "@example/app", "private": true, "type": "module" }\n',
-        "tsconfig.json":
-          '{ "compilerOptions": { "strict": true, "module": "nodenext", "noEmit": true, "allowImportingTsExtensions": true }, "include": ["src"] }\n',
+        "tsconfig.json": `{ "compilerOptions": { "strict": true, "module": "nodenext", "noEmit": true, "allowImportingTsExtensions": true }, ${inputs} }\n`,
         "deadset.json":
           '{ "target": { "kind": "application" }, "ts": { "entry_files": ["src/main.ts"] } }\n',
         "src/main.ts": 'import { call } from "./caller.ts";\ncall();\n',

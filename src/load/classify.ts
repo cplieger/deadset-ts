@@ -18,7 +18,8 @@ import {
   type NotBuilt,
   type Origin,
 } from "./discover.ts";
-import { missingModule, pathsOf, type ModuleContext } from "./expected-module.ts";
+import { missingModule, pathsOf, specifierAt, type ModuleContext } from "./expected-module.ts";
+import { namedByRelativeSpecifier, refuseUnreadable } from "./unreadable-paths.ts";
 import { FailureExit, failureLine, type Failure } from "../failure.ts";
 import type { ProgramPlan, RunPlan } from "./plan.ts";
 import { JAVASCRIPT_FILE } from "../javascript-file.ts";
@@ -85,6 +86,8 @@ export interface Classified {
 /**
  * The errors of one project's own files: an import of a module the project expects and
  * nothing provides is a setup failure, every other error a type error skipping its unit.
+ * An unresolved relative import that names a present file the run cannot read ends the run
+ * as `unreadable-document` (`analysis.3`) rather than skipping the unit that imports it.
  * Where `plan`'s options do not check JavaScript, an unfound module of a JavaScript file is
  * none of them, a file `// @ts-check` checks included: {@link readSpecifiers} reads it.
  */
@@ -99,6 +102,7 @@ function readErrors<Brand>(
   );
   const missing: Failure[] = [];
   const skips: Skip[] = [];
+  const named: string[] = [];
   for (const { diagnostic, at } of errors) {
     const file = diagnostic.fileName === undefined ? undefined : files.get(diagnostic.fileName);
     const kind = classOf(diagnostic, true);
@@ -112,6 +116,11 @@ function readErrors<Brand>(
       continue;
     }
 
+    if (kind === "module-not-found" || kind === "side-effect-module-not-found") {
+      named.push(
+        ...namedByRelativeSpecifier(file.fileName, specifierAt(file, diagnostic.pos) ?? ""),
+      );
+    }
     const line = at?.line ?? 1;
     const path = relativePath(context.targetRoot, file.fileName) ?? file.fileName;
     const expected =
@@ -128,6 +137,7 @@ function readErrors<Brand>(
       skips.push(skip);
     }
   }
+  refuseUnreadable(context.host, context.targetRoot, named);
   return { missing, skips };
 }
 

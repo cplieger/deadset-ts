@@ -178,6 +178,11 @@ export function pathsOf(configFile: string, options: CompilerOptions): PathsMapp
   };
 }
 
+/** The module specifier one unresolved import at `offset` of `file` names, where a literal holds it. */
+export function specifierAt(file: SourceFile, offset: number): string | undefined {
+  return literalAt(file, offset);
+}
+
 /**
  * Why one import the compiler cannot resolve, at `offset` of `file`, names a module the project
  * expects and nothing provides, with the fix; undefined where the project does not expect it.

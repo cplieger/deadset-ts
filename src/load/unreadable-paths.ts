@@ -9,7 +9,7 @@
 import { type Failure, failureExit, FailureExit } from "../failure.ts";
 import type { Host } from "../host.ts";
 import { bytewise } from "../text/compare.ts";
-import { relativePath } from "../paths.ts";
+import { dirnamePath, joinPath, relativePath, resolvePath } from "../paths.ts";
 
 /**
  * Whether the report's path form refuses one character: U+0000 to U+001F and U+007F, the
@@ -73,37 +73,53 @@ function readFailure(host: Host, path: string): string | undefined {
   }
 }
 
+/** The relative specifier's extensions, each with the source extensions it may name. */
+const SOURCE_FOR: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/\.js$/u, [".ts", ".tsx"]],
+  [/\.jsx$/u, [".tsx"]],
+  [/\.mjs$/u, [".mts"]],
+  [/\.cjs$/u, [".cts"]],
+];
+
+/** The extensions and index files an extensionless relative specifier may name. */
+const APPENDED = [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".jsx", ".mjs", ".cjs"];
+
 /**
- * Ends the run with `unreadable-document` naming every file below the target root that a
- * project's configuration lists, that its program does not hold, and that is present as a
- * regular file the run cannot read, the first by path on the class line: the compiler leaves
- * such a file out of the program, which would drop the references it makes. A listed file
- * that is absent, or that the program leaves out and the run can read, ends nothing.
+ * The files one relative module specifier of `importer` may name, absolute: the path
+ * itself, the source a written output extension stands for, and for an extensionless
+ * path each extension and index file module resolution tries. A bare specifier names none.
  */
-export function refuseUnreadableSources(
-  host: Host,
-  absoluteRoot: string,
-  projects: readonly {
-    readonly rootFiles: readonly string[];
-    readonly held: ReadonlySet<string>;
-  }[],
-): void {
+export function namedByRelativeSpecifier(importer: string, specifier: string): string[] {
+  if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
+    return [];
+  }
+  const base = resolvePath(dirnamePath(importer), specifier);
+  const mapped = SOURCE_FOR.flatMap(([pattern, sources]) =>
+    pattern.test(base) ? sources.map((one) => base.replace(pattern, one)) : [],
+  );
+  const appended = /\.[^./]+$/u.test(base)
+    ? []
+    : APPENDED.flatMap((one) => [`${base}${one}`, joinPath(base, `index${one}`)]);
+  return [base, ...mapped, ...appended];
+}
+
+/**
+ * Ends the run with `unreadable-document` naming every file of `files` below the target
+ * root that is present as a regular file the run cannot read, escaped, the first by path on
+ * the class line: the compiler leaves such a file out of the program, which would drop the
+ * references it makes. A file that is absent, that reads, or that lies outside the target
+ * ends nothing.
+ */
+export function refuseUnreadable(host: Host, absoluteRoot: string, files: Iterable<string>): void {
   const unread = new Map<string, string>();
-  for (const { rootFiles, held } of projects) {
-    for (const file of rootFiles) {
-      const below = relativePath(absoluteRoot, file);
-      if (
-        below === undefined ||
-        held.has(file) ||
-        unread.has(below) ||
-        host.kindOf(file) !== "file"
-      ) {
-        continue;
-      }
-      const reason = readFailure(host, file);
-      if (reason !== undefined) {
-        unread.set(below, reason);
-      }
+  for (const file of files) {
+    const below = relativePath(absoluteRoot, file);
+    if (below === undefined || unread.has(below) || host.kindOf(file) !== "file") {
+      continue;
+    }
+    const reason = readFailure(host, file);
+    if (reason !== undefined) {
+      unread.set(below, reason);
     }
   }
   const [first, ...rest] = [...unread].sort(([a], [b]) => bytewise(a, b));
@@ -115,4 +131,23 @@ export function refuseUnreadableSources(
     detail: `${escapePath(path)}: a source file of the program the run cannot read: ${reason}: make it a regular file inside the target root that the run can read, or remove it`,
   });
   throw new FailureExit([line(first), ...rest.map(line)]);
+}
+
+/**
+ * Ends the run as {@link refuseUnreadable} does over every file a project's configuration
+ * lists that its program does not hold.
+ */
+export function refuseUnreadableSources(
+  host: Host,
+  absoluteRoot: string,
+  projects: readonly {
+    readonly rootFiles: readonly string[];
+    readonly held: ReadonlySet<string>;
+  }[],
+): void {
+  refuseUnreadable(
+    host,
+    absoluteRoot,
+    projects.flatMap(({ rootFiles, held }) => rootFiles.filter((file) => !held.has(file))),
+  );
 }

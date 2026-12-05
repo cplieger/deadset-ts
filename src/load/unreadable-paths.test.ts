@@ -8,6 +8,7 @@ import type { Host } from "../host.ts";
 import { run, type Writer } from "../run.ts";
 import {
   escapePath,
+  namedByRelativeSpecifier,
   refuseUnreadableSources,
   refuseUnreportablePaths,
 } from "./unreadable-paths.ts";
@@ -231,5 +232,29 @@ describe("a source file a configuration lists that its program does not hold", (
         },
       ]);
     }).not.toThrow();
+  });
+});
+
+describe("the files a relative module specifier may name", () => {
+  it("are the path, the source a written output extension stands for, and each extension and index file of an extensionless path", () => {
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "./caller.js")).toEqual([
+      "/t/src/caller.js",
+      "/t/src/caller.ts",
+      "/t/src/caller.tsx",
+    ]);
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "../lib/x.mjs")).toEqual([
+      "/t/lib/x.mjs",
+      "/t/lib/x.mts",
+    ]);
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "./caller")).toContain("/t/src/caller.ts");
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "./caller")).toContain(
+      "/t/src/caller/index.ts",
+    );
+  });
+
+  it("are none for a bare or absolute specifier", () => {
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "lodash")).toEqual([]);
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "/abs/x.ts")).toEqual([]);
+    expect(namedByRelativeSpecifier("/t/src/main.ts", "")).toEqual([]);
   });
 });
