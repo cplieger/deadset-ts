@@ -1,5 +1,8 @@
 # deadset-ts
 
+> Superseded by [cplieger/deadset](https://github.com/cplieger/deadset), which finds dead code in TypeScript, JavaScript and Go together and brings this analyzer as its worker.
+> **Archived 2027-01-02. This repository is read-only. The published package stays available.**
+
 [![npm](https://img.shields.io/npm/v/@cplieger/deadset-ts)](https://www.npmjs.com/package/@cplieger/deadset-ts) [![JSR](https://jsr.io/badges/@cplieger/deadset-ts)](https://jsr.io/@cplieger/deadset-ts) [![Mutation (TS)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cplieger/deadset-ts/badges/mutation-ts.json)](https://github.com/cplieger/deadset-ts/issues?q=label%3Astryker-tracker)
 
 This README may describe changes that are not released yet. For the newest stable release, follow the [README on the `main` branch](https://github.com/cplieger/deadset-ts/blob/main/README.md).
